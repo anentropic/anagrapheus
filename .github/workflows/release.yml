@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
 
@@ -62,7 +62,7 @@ jobs:
         python-version: ["3.14"]
     steps:
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -154,7 +154,7 @@ jobs:
           name: changelog
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3.0.4
+        uses: softprops/action-gh-release@v3.0.5
         with:
           body_path: CHANGELOG.md
           files: dist/*
