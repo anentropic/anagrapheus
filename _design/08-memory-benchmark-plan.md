@@ -1192,3 +1192,56 @@ serves only H3; dropping it saves about $22 of Claude credit.
   dev hand-check draw found 14 of 36 answers in the frame.
 - Arm C is in the design but not in the harness: `Arm` gains `"C"` when it is built.
 
+
+### Deviations
+
+- **2026-12-07, code fix, no change to the design.** `analyze` required a secondary
+  grade for every question, but a regrade never sends an answer cut short to the
+  judge (it scores 0 by rule). With one cut-short answer in each of A-cheap and
+  B-cheap, the first analysis dropped the secondary judge altogether. `load_run` now
+  scores an answer cut short 0 for both judges, as this section already says, and a
+  test covers it. Found after the primary results of the first analysis were seen;
+  the primary numbers and the H1 verdict are unchanged by the fix.
+
+### Results: A-cheap and B-cheap (2026-12-07)
+
+`bench-runs/m3-{a,b}-deepseek-flash`, both configs checked against `M3` before the runs
+went far; `bench-runs/m3-analysis.md` holds the full report.
+
+| | A-cheap | B-cheap |
+|---|---|---|
+| Mean score, primary (Sonnet 5.5, context) | 0.710 | 0.677 |
+| Full marks, primary | 109/192 | 106/192 |
+| Mean score, secondary (gpt-4.1-mini, verbatim) | 0.743 | 0.710 |
+| Cost per question (B: extraction over 6 / over 20) | $0.0066 | $0.0154 / $0.0094 |
+| Answerer input tokens per question | 176k | 179k |
+| Trajectory recall | 185/192 | 189/192 |
+| Cut short | 1 | 1 |
+| Judges agree on full marks / item kappa | 146/192 / 0.54 | 137/192 / 0.43 |
+
+**H1: inconclusive.** B-cheap − A-cheap = **−0.033**, 95% interval [−0.066, +0.001],
+decision bounds (L, U) = [−0.072, +0.008]. The secondary judge agrees exactly
+(−0.033, [−0.091, +0.027]). Neither supported nor contradicted at the registered level,
+but the estimate points the other way: the cache did not help the cheap model, and
+probably hurt it slightly. **Cost claim not met:** B costs 2.3× A per question with
+extraction split over the main set, 1.4× with it split over all 20 of BEAM's
+questions. Unlike on the dev set, B did not save input tokens (179k vs 176k).
+
+**Secondary, by type** (per-type intervals are not corrected for multiplicity):
+
+| Type | B − A | 95% | Full marks, A only / B only |
+|---|---|---|---|
+| knowledge update | −0.051 | [−0.117, +0.020] | 2 / 4 |
+| contradiction resolution | +0.033 | [−0.025, +0.096] | 9 / 3 |
+| temporal reasoning | −0.082 | [−0.133, −0.039] | 0 / 7 (McNemar p = 0.016) |
+
+Knowledge update, the type H1 was first written for (§3), is not where B gains. The
+loss is concentrated in temporal reasoning, where B never earns full marks that A
+misses. Contradiction resolution leans B's way. Why is a question for the hand check
+and for reading the trajectories; it is exploratory from here on.
+
+**The judges agree far better here than on the dev set** (kappa 0.43–0.54 against
+about 0.1), and they agree on the direction and size of H1.
+
+**Spent:** answers $1.26 (A) + $1.31 (B) of OpenRouter credit; Sonnet grading $2.62 per
+run of Claude credit; gpt-4.1-mini regrades $0.30 + $0.31 of OpenRouter credit.

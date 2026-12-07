@@ -324,3 +324,25 @@ def test_handcheck_is_blind_and_scores_both_judges(dirs: tuple[Path, Path], tmp_
         writer.writerows(rows)
     with pytest.raises(AnalysisError, match="score ''"):
         score_handcheck(out)
+
+
+def test_a_cut_short_answer_scores_zero_without_a_secondary_grade(
+    dirs: tuple[Path, Path],
+) -> None:
+    data, root = dirs
+    a, b, _ = DESIGN.runs
+    cut = question_ids()[0]
+    write_run(root, a, every([1.0, 0.0]), every([1.0, 0.0]))
+    write_run(root, b, every([1.0, 1.0]), every([1.0, 1.0]))
+    # B's first answer was cut short: its result scores 0 and no regrade holds it.
+    out = root / b.directory
+    path = out / "results" / f"{cut}.json"
+    result = QuestionResult.model_validate_json(path.read_text())
+    cut_short = result.model_copy(
+        update={"error": "cut short", "score": 0.0, "correct": False, "rubric_scores": None}
+    )
+    path.write_text(cut_short.model_dump_json())
+    (regrade_dir(out, *SECONDARY) / "results" / f"{cut}.json").unlink()  # pyright: ignore[reportArgumentType]
+    page = analyze(DESIGN, root, data)
+    assert "| B-cheap | 16 | 0.938 | 15 | 0.938 | 15 |" in page
+    assert "| 1 |" in next(line for line in page.splitlines() if line.startswith("| B-cheap | 16"))

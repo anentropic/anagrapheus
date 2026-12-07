@@ -284,6 +284,16 @@ def _check(design: Design, spec: RunSpec, config: RunConfig) -> None:
         raise AnalysisError(f"{spec.label} ({spec.directory}): " + "; ".join(differ))
 
 
+def _graded(
+    grades: Mapping[str, QuestionResult | Regraded], result: QuestionResult
+) -> tuple[float, tuple[float, ...]]:
+    """A judge's score and item scores for ``result``: 0 and none if it was cut short."""
+    if result.error is not None:
+        return 0.0, ()
+    grade = grades[result.question_id]
+    return grade.score, tuple(grade.rubric_scores or ())
+
+
 def load_run(design: Design, spec: RunSpec, root: Path, data: Path) -> dict[str, Graded] | None:
     """A run's graded questions by id; ``None`` if it has not been started."""
     out = root / spec.directory
@@ -305,11 +315,14 @@ def load_run(design: Design, spec: RunSpec, root: Path, data: Path) -> dict[str,
             + (f", {missing} missing" if missing else "")
             + (f", {len(set(results) - expected)} unexpected" if set(results) - expected else "")
         )
+    # An answer cut short scores 0 and is never sent to a judge (§17), so a regrade
+    # holds every other answer and need not hold it.
+    judged = {q for q, r in results.items() if r.error is None}
     primary = _grades(out, config, design.primary)
-    if primary is None or set(primary) != expected:
+    if primary is None or not judged <= set(primary):
         raise AnalysisError(f"{spec.label}: not every answer has the primary judge's grade")
     secondary = _grades(out, config, design.secondary)
-    if secondary is not None and set(secondary) != expected:
+    if secondary is not None and not judged <= set(secondary):
         secondary = None
     extraction: dict[str, float] = {}
     if spec.extracts:
@@ -326,16 +339,16 @@ def load_run(design: Design, spec: RunSpec, root: Path, data: Path) -> dict[str,
             result.retriever.cost_usd if result.retriever is not None else 0.0
         )
         extract = extraction.get(conversation, 0.0)
-        first = primary[question_id]
-        second = secondary[question_id] if secondary is not None else None
+        first = _graded(primary, result)
+        second = _graded(secondary, result) if secondary is not None else None
         graded[question_id] = Graded(
             question_id=question_id,
             conversation=conversation,
             question_type=result.question_type,
-            primary=first.score,
-            primary_items=tuple(first.rubric_scores or ()),
-            secondary=second.score if second is not None else None,
-            secondary_items=tuple(second.rubric_scores or ()) if second is not None else None,
+            primary=first[0],
+            primary_items=first[1],
+            secondary=second[0] if second is not None else None,
+            secondary_items=second[1] if second is not None else None,
             cost=answering + extract / design.shared_by,
             cost_all=answering + extract / design.shared_by_all,
             result=result,
