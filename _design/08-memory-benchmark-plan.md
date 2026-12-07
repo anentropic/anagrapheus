@@ -1299,3 +1299,51 @@ caching, as anyone deploying them would. The cost claims of H2 and H5 compare th
 costs. Sonnet used far fewer tokens than DeepSeek on the probe (9k–30k input against
 ~140k), so the strong arms may cost well under §17's budget (~$0.10 a question); two
 questions are too few to revise it.
+
+**Result (2026-12-07).** 640 questions, 11 cut short (information extraction 4,
+summarization 3, multi-session reasoning 2, temporal reasoning 1, event ordering 1),
+scored 0. Intervals are a cluster bootstrap over the 32 conversations.
+
+| Ability | BEAM's judge (gpt-4.1-mini, verbatim) | Sonnet 5.5, context |
+|---|---|---|
+| abstention | 0.906 | 0.621 |
+| contradiction resolution | 0.863 | 0.779 |
+| event ordering (rubric, not Kendall tau) | 0.793 | 0.548 |
+| information extraction | 0.888 | 0.808 |
+| instruction following | 0.891 | 0.826 |
+| knowledge update | 0.766 | 0.676 |
+| multi-session reasoning | 0.713 | 0.632 |
+| preference following | 0.823 | 0.771 |
+| summarization | 0.675 | 0.547 |
+| temporal reasoning | 0.600 | 0.676 |
+| **mean of the ten** | **0.792** [0.768, 0.816] | **0.688** [0.662, 0.714] |
+| mean of nine, without contradiction resolution | 0.784 | 0.678 |
+
+Against the published BEAM-1M numbers (all means over the ten abilities, all but the
+paper's self-reported, models and judges differing by row): past.dev 90.65, Graphon
+80.7, Hindsight 79.1, Exabase M-1 75.0, the article's raw logs 65.4 / 75.3, Mem0 64.1,
+Honcho 63.1; the BEAM paper's best system 0.336.
+
+- **Arm A is a credible baseline** (M2's question). Under BEAM's own judge and protocol,
+  DeepSeek V4.1 Flash with FTS5 and SQL over the raw log scores 79.2, among the
+  specialised memory systems' self-reported results and above the article's own
+  raw-log runs, at $0.010 a question to answer.
+- **The contradiction hint does not carry the mean:** without that ability the mean is
+  78.4.
+- **The judge moves the score as much as the systems differ.** The same answers score
+  79.2 under BEAM's judge and 68.8 under Sonnet, a 10-point gap, about the spread
+  between Hindsight and Mem0 on the leaderboard. Abstention (0.906 against 0.621) and
+  event ordering (0.793 against 0.548) part most. A leaderboard row that does not name
+  its judge cannot be placed to within that.
+- The 192 main-set answers were regraded afresh by gpt-4.1-mini here; their means
+  differ from the M3 regrade by up to 0.008 per ability (the judge is not deterministic
+  at temperature 0).
+
+**Cost.** Answers $6.47 (OpenRouter), $0.010 a question. **Sonnet grading $17.47**, far
+over the ~$6 estimated: it scores each rubric item in its own call, and summarization
+and event ordering average 6–8 items a question ($0.078 and $0.066 a question; $9.24
+of the total). This run is what reached the $10 limit on the Anthropic workspace at
+about 17:00. OpenRouter then fell back to its own capacity and billed Sonnet to the
+OpenRouter key until that key's $20 limit stopped the run at 588/640 (resumed once both
+limits were raised). The main-set types the registered runs grade cost $0.006–0.025 a
+question, so §17's grading budget for them stands.
