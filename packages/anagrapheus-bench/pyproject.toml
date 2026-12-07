@@ -1,0 +1,28 @@
+[project]
+name = "anagrapheus-bench"
+version = "0.0.0"
+description = "Benchmark rig for anagrapheus-memory on LongMemEval and BEAM. Not published."
+readme = "README.md"
+authors = [
+    { name = "Anentropic", email = "ego@anentropic.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "anagrapheus",
+    "anagrapheus-memory",
+    "pydantic>=2.11",
+    "pydantic-ai-slim[openai]>=2",
+    "pyarrow>=18",
+]
+classifiers = ["Private :: Do Not Upload"]
+
+[project.scripts]
+anagrapheus-bench = "anagrapheus_bench.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.18,<1.0.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+anagrapheus = { workspace = true }
+anagrapheus-memory = { workspace = true }

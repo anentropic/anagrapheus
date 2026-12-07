@@ -1,0 +1,21 @@
+[project]
+name = "anagrapheus-memory"
+version = "0.1.0"
+description = "Agent memory over an anagrapheus event log: a searchable message index, its tools, and a retrieval sub-agent."
+readme = "README.md"
+authors = [
+    { name = "Anentropic", email = "ego@anentropic.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "anagrapheus",
+    "pydantic>=2.11",
+    "pydantic-ai-slim>=2",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.18,<1.0.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+anagrapheus = { workspace = true }

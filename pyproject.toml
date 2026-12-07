@@ -38,6 +38,8 @@ dev = [
     "pytest-cov>=6.0.0",
     "ruff>=0.15.1",
     "hypothesis>=6.130",
+    "anagrapheus-memory",
+    "anagrapheus-bench",
 ]
 docs = [
     "mkdocs>=1.6.0",
@@ -48,6 +50,15 @@ docs = [
     "mkdocs-section-index>=0.3.0",
 ]
 
+[tool.uv.workspace]
+# The memory layer and the benchmark rig built on the library (_design/08). `uv build`
+# at the root still builds only the library; the dev group installs the members.
+members = ["packages/*"]
+
+[tool.uv.sources]
+anagrapheus-memory = { workspace = true }
+anagrapheus-bench = { workspace = true }
+
 [tool.pyright]
 # The minimum supported version, not the dev version: an explicit pythonVersion
 # overrides the running interpreter, so setting it to the dev version lets newer
@@ -56,13 +67,13 @@ docs = [
 # Kept in step with requires-python and ruff's target-version below.
 pythonVersion = "3.14"
 typeCheckingMode = "strict"
-include = ["src", "tests"]
+include = ["src", "tests", "packages"]
 reportPrivateUsage = false
 
 [tool.ruff]
 target-version = "py314"
 line-length = 100
-src = ["src"]
+src = ["src", "packages/*/src"]
 
 [tool.ruff.lint.flake8-type-checking]
 # pydantic resolves field annotations at model build; imports its models use must
@@ -85,6 +96,7 @@ ignore = [
 
 [tool.pytest.ini_options]
 addopts = "-v -m 'not tier3'"
+testpaths = ["tests", "packages"]
 markers = [
     # Tier 3 costs money and needs a key, so it is excluded by default rather than
     # skipped noisily on every local run. `-m tier3` opts in.

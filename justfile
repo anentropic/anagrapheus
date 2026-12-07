@@ -37,3 +37,8 @@ demo-ui *args:
 # Re-record the committed pin corpora after a deliberate prompt change; commit the diff
 record-fixtures:
     uv run python -m tests.fixtures.record
+
+# The memory benchmark (_design/08), with API keys from .env: prepare, run, report, replay
+[positional-arguments]
+bench *args:
+    uv run --env-file .env anagrapheus-bench "$@"
