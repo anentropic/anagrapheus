@@ -94,7 +94,8 @@ anagrapheus/
 
 ## 3. Hypotheses
 
-Committed to the repo before the main runs (M3), with the analysis script.
+**Superseded for the main benchmark by §17** (BEAM, registered 2026-12-07). Kept
+as first written, for LongMemEval_S.
 
 - **H1.** With a cheap model, the hierarchy (B) beats raw logs (A) on
   knowledge-update questions at equal or lower cost.
@@ -1027,9 +1028,11 @@ the same range. All 32 replay offline from their pins to the same beliefs
 Arm B's per-question cost in M3 should add the extraction spread over the
 conversation's questions: about $0.052 / 6 ≈ $0.009 per main-set question.
 
-## 17. M3 pre-registration (draft, 2026-12-07)
+## 17. M3 pre-registration (registered 2026-12-07)
 
-**Status: draft for review. Becomes binding when committed, before any M3 run.** It
+**Status: registered 2026-12-07, before any M3 run** (first committed in `ed96b6e`).
+Any later change to this section or to `M3` in `analysis.py` is logged here with its
+date and reason, and reported as a deviation. It
 replaces §3's hypotheses for the main benchmark: §3 was written for LongMemEval_S,
 which M0 put at ceiling (§14). The analysis is code, `anagrapheus_bench/analysis.py`,
 committed with this section; `anagrapheus-bench analyze` runs it and nothing else is
