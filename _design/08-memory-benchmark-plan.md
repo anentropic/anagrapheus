@@ -1245,3 +1245,57 @@ about 0.1), and they agree on the direction and size of H1.
 
 **Spent:** answers $1.26 (A) + $1.31 (B) of OpenRouter credit; Sonnet grading $2.62 per
 run of Claude credit; gpt-4.1-mini regrades $0.30 + $0.31 of OpenRouter credit.
+
+### Exploratory: arm A on all ten abilities (logged 2026-12-07, before the run)
+
+Not part of H1–H5 and not decided by any rule above. Purpose: a number on the scale
+every published BEAM result uses (the mean over all ten abilities), to check that arm
+A is a credible baseline (M2's question) and to set the H1 result in context.
+
+- `bench-runs/x-a-deepseek-flash-all-types`: arm A, DeepSeek V4.1 Flash, the 32
+  held-out conversations, all ten abilities, 640 questions. The 192 main-set answers
+  are A-cheap's, copied with their logs (same model, arm, instructions and judge), so
+  only the 448 others are new.
+- Graded as M3: Sonnet 5.5 with `context` input, regraded by gpt-4.1-mini `verbatim`.
+  **The comparable number is gpt-4.1-mini verbatim** (BEAM's protocol); it is reported
+  first, beside the published table.
+- Known differences from published runs, reported with the number: the
+  contradiction-resolution hint in our instructions (§15); event ordering graded by
+  its rubric, not BEAM's Kendall tau; 32 of 35 conversations; a different answer
+  model and judge from every published row, most of which name neither. `flat` and
+  `context` collapse line breaks, which may cost instruction-following answers under
+  the primary judge; the verbatim regrade does not.
+
+### Prompt caching for Claude (2026-12-07, before any Sonnet answering run)
+
+**Finding:** no Claude call so far had a single cache hit: 0 cache reads over ~2M input
+tokens of Sonnet grading and 5.7M of Haiku extraction. Anthropic caches only up to a
+`cache_control` breakpoint, and nothing asked for one. OpenRouter passes the breakpoints
+on, and pydantic-ai's `OpenRouterModel` places them (instructions, tool definitions, the
+growing conversation) when the `cache` model setting is set.
+
+**Change, applying to new runs only:** `RunConfig.cache`, on for new runs, off for any
+config written before it. With it on and an Anthropic answerer, the answerer gets
+`cache=True`. Settings are part of a call's pin key, so every earlier run's requests,
+and so its replay, are unchanged (A-cheap and B-cheap 192/192, a gpt-4.1-mini regrade
+191/191, dev A 18/18). DeepSeek and Qwen cache by themselves, so their settings stay
+empty. Judges are not cached: each rubric item is one standalone message, so there is
+no prefix block to reuse, and splitting the message would change the registered grading
+request.
+
+**Cache writes are now priced.** Anthropic charges 1.25× input for a cache write
+(Sonnet 5.5: $2.50 per million against $2). `Price.cache_write` and
+`Usage.cache_write_tokens` are recorded; a price snapshot from before them charges
+writes as plain input, as before, so earlier costs are unchanged.
+
+**Probe** (`bench-runs/probe-sonnet-cache`: arm A, Sonnet 5.5, dev conversation 1,
+the two knowledge-update questions): 50% and 60% of input read from cache, 3 and 4
+requests, $0.0146 and $0.0376 a question at list price with writes priced (about 30%
+and 43% below the same tokens uncached). Its recorded results predate the write-token
+count, so its replay differs in `cache_write_tokens` only.
+
+**For the registered runs:** A-strong, B-strong and Asub-strong's answerer run with
+caching, as anyone deploying them would. The cost claims of H2 and H5 compare those
+costs. Sonnet used far fewer tokens than DeepSeek on the probe (9k–30k input against
+~140k), so the strong arms may cost well under §17's budget (~$0.10 a question); two
+questions are too few to revise it.

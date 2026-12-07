@@ -562,3 +562,33 @@ def test_run_defaults_to_the_primary_judge(tmp_path: Path, monkeypatch: pytest.M
         "--benchmark", "beam", "--judge", beam.JUDGE, "--judge-input", "verbatim"
     )
     assert (secondary.judge, secondary.judge_input) == (beam.JUDGE, "verbatim")
+
+
+def test_anthropic_answerers_cache_only_in_new_runs() -> None:
+    from anagrapheus_bench.run import answerer_settings
+
+    sonnet = config(model="openrouter:anthropic/claude-sonnet-5.5")
+    assert sonnet.cache
+    assert answerer_settings(sonnet) == {"cache": True}
+    # Other models cache by themselves; their requests (and pin keys) are unchanged.
+    assert answerer_settings(config(model="openrouter:deepseek/deepseek-v4.1-flash")) is None
+    # A config from before the setting loads without it, so its pins still match.
+    raw = json.loads(sonnet.model_dump_json())
+    del raw["cache"]
+    assert answerer_settings(RunConfig.model_validate(raw)) is None
+
+
+def test_cache_reads_and_writes_are_priced_at_their_own_rates() -> None:
+    from pydantic_ai.usage import RunUsage
+
+    from anagrapheus_bench.prices import Usage
+
+    used = RunUsage(input_tokens=1000, cache_read_tokens=600, cache_write_tokens=300)
+    used.output_tokens = 10
+    price = Price(input=2.0, output=10.0, cache_read=0.1, cache_write=2.5)
+    priced = Usage.of(used, price)
+    assert priced.cache_write_tokens == 300
+    assert priced.cost_usd == pytest.approx(100 * 2.0 + 600 * 0.1 + 300 * 2.5 + 10 * 10.0)
+    # A snapshot without a write price charges writes as plain input, as before.
+    before = Price(input=2.0, output=10.0, cache_read=0.1)
+    assert Usage.of(used, before).cost_usd == pytest.approx(400 * 2.0 + 600 * 0.1 + 100.0)

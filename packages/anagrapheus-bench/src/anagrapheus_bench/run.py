@@ -26,6 +26,7 @@ from pydantic import BaseModel, model_validator
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.models import infer_model
+from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from anagrapheus import register_builtin_events
@@ -64,6 +65,7 @@ __all__ = [
     "QuestionResult",
     "RunConfig",
     "answer_question",
+    "answerer_settings",
     "build_types",
     "record_question",
     "replay_question",
@@ -74,6 +76,25 @@ type ModelFactory = Callable[[str], Model]
 
 #: The most model requests an answering agent may make for one question.
 REQUEST_LIMIT = 30
+
+
+def answerer_settings(config: RunConfig) -> ModelSettings | None:
+    """
+    The answerer's model settings: prompt caching for an Anthropic model, if the run asks.
+
+    Anthropic caches only up to a ``cache_control`` breakpoint, which OpenRouter passes
+    on; pydantic-ai places them (on the instructions, the tools and the growing
+    conversation) when ``cache`` is set. DeepSeek and Qwen cache by themselves, and the
+    setting is left off for them so their requests, and so their pin keys, are as
+    before. Settings are part of a call's pin key, so a run's config fixes this.
+    """
+    if config.cache and _is_anthropic(config.model):
+        return ModelSettings(cache=True)
+    return None
+
+
+def _is_anthropic(model: str) -> bool:
+    return model.removeprefix("openrouter:").startswith("anthropic/")
 
 
 class RunConfig(BaseModel, frozen=True):
@@ -97,6 +118,9 @@ class RunConfig(BaseModel, frozen=True):
     #: OpenRouter's prices when the run started, by model string.
     prices: dict[str, Price]
     created: str
+    #: Whether an Anthropic answerer marks its prompts for caching (see
+    #: :func:`answerer_settings`). Runs from before the setting did not.
+    cache: bool = False
 
     @classmethod
     def new(
@@ -115,6 +139,7 @@ class RunConfig(BaseModel, frozen=True):
         instructions: str | None = None,
         conversations: list[str] | None = None,
         judge_input: JudgeInput = "flat",
+        cache: bool = True,
     ) -> RunConfig:
         """A config stamped with the current time."""
         if (arm == "A-sub") != (retriever is not None):
@@ -138,6 +163,7 @@ class RunConfig(BaseModel, frozen=True):
             per_type=per_type,
             seed=seed,
             conversations=conversations,
+            cache=cache,
             prices=prices,
             created=datetime.now(UTC).isoformat(timespec="seconds"),
         )
@@ -251,6 +277,7 @@ async def answer_question(
             deps_type=type(None),
             instructions=task.instructions(config.arm),
             toolsets=toolsets,
+            model_settings=answerer_settings(config),
         )
         usage = RunUsage()
         error: str | None = None
