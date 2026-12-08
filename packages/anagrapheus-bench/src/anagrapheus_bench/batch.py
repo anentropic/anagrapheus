@@ -496,6 +496,11 @@ class OpenRouterBatches:
     ``max_requests`` caps a batch's size before submitting; OpenRouter's own limit varies
     by account and provider and is not published, so a ``413`` halves the batch and
     tries again. A ``429`` (too many batches or requests in progress) waits and retries.
+
+    A batch can read as ``404`` for a while after it is accepted, before its job is
+    visible (seen live: a second after submit), and OpenRouter's own example client
+    retries it. Reading a batch or its results therefore retries a ``404`` up to
+    ``not_found_attempts`` times, ``not_found_seconds`` apart, before giving up.
     """
 
     def __init__(
@@ -506,6 +511,8 @@ class OpenRouterBatches:
         client: httpx2.AsyncClient | None = None,
         max_requests: int = 5_000,
         wait_seconds: float = 60.0,
+        not_found_attempts: int = 10,
+        not_found_seconds: float = 15.0,
     ) -> None:
         key = api_key or os.environ.get("OPENROUTER_API_KEY")
         if not key:
@@ -515,6 +522,8 @@ class OpenRouterBatches:
         self._headers = {"Authorization": f"Bearer {key}"}
         self._max = max_requests
         self._wait = wait_seconds
+        self._not_found_attempts = not_found_attempts
+        self._not_found_wait = not_found_seconds
 
     async def aclose(self) -> None:
         """Close the HTTP client."""
@@ -568,16 +577,9 @@ class OpenRouterBatches:
             return batch
 
     async def get(self, batch_id: str) -> _BatchObject:
-        """The batch as it stands, waiting out ``429`` and transient server errors."""
-        while True:
-            response = await self._client.get(
-                f"{self._base}/batches/{batch_id}", headers=self._headers
-            )
-            if response.status_code == 429 or response.status_code >= 500:
-                await asyncio.sleep(self._wait)
-                continue
-            _raise_for(response, f"get {batch_id}")
-            return _BatchObject.model_validate_json(response.content)
+        """The batch as it stands."""
+        response = await self._read(f"/batches/{batch_id}", f"get {batch_id}")
+        return _BatchObject.model_validate_json(response.content)
 
     async def results(self, batch_id: str) -> list[_Result]:
         """Every result of a finished batch, page by page."""
@@ -587,18 +589,39 @@ class OpenRouterBatches:
             params: dict[str, str | int] = {"limit": 500}
             if cursor is not None:
                 params["cursor"] = cursor
-            response = await self._client.get(
-                f"{self._base}/batches/{batch_id}/results", params=params, headers=self._headers
+            response = await self._read(
+                f"/batches/{batch_id}/results", f"results of {batch_id}", params
             )
-            if response.status_code == 429 or response.status_code >= 500:
-                await asyncio.sleep(self._wait)
-                continue
-            _raise_for(response, f"results of {batch_id}")
             page = _ResultsPage.model_validate_json(response.content)
             results.extend(page.data)
             if not page.has_more or page.next_cursor is None:
                 return results
             cursor = page.next_cursor
+
+    async def _read(
+        self, path: str, what: str, params: dict[str, str | int] | None = None
+    ) -> httpx2.Response:
+        """
+        GET ``path``, waiting out ``429``, server errors and an early ``404``.
+
+        The ``404`` is retried a bounded number of times, since a batch that truly does
+        not exist would otherwise be polled forever.
+        """
+        not_found = 0
+        while True:
+            response = await self._client.get(
+                f"{self._base}{path}", params=params, headers=self._headers
+            )
+            if response.status_code == 429 or response.status_code >= 500:
+                await asyncio.sleep(self._wait)
+                continue
+            if response.status_code == 404 and not_found < self._not_found_attempts:
+                not_found += 1
+                _log.info("%s: not found yet (%d); waiting", what, not_found)
+                await asyncio.sleep(self._not_found_wait)
+                continue
+            _raise_for(response, what)
+            return response
 
 
 def _raise_for(response: httpx2.Response, what: str) -> None:

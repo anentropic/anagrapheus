@@ -30,6 +30,7 @@ from anagrapheus.timeline import (
     SQLiteEventStore,
 )
 from anagrapheus_bench.batch import (
+    BatchAPIError,
     BatchBook,
     BatchTransport,
     OpenRouterBatches,
@@ -133,6 +134,8 @@ class FakeOpenRouter:
     submitted: list[list[str]] = field(default_factory=list[list[str]])
     sync_calls: int = 0
     polls: int = 0
+    #: How many reads of a new batch (status or results) answer 404 before it shows up.
+    hidden_reads: int = 0
     _ids: itertools.count[int] = field(default_factory=itertools.count)
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
@@ -144,6 +147,12 @@ class FakeOpenRouter:
         if path == "/api/v1/batches" and request.method == "POST":
             return self._submit(json.loads(request.content))
         batch_id = path.split("/")[4]
+        batch = self.batches[batch_id]
+        if batch.get("hidden", 0) < self.hidden_reads:
+            batch["hidden"] = batch.get("hidden", 0) + 1
+            return httpx2.Response(
+                404, json={"error": {"message": f"Batch job {batch_id} not found"}}
+            )
         if path.endswith("/results"):
             return self._results(batch_id, request)
         return self._get(batch_id)
@@ -237,10 +246,15 @@ async def ask_recorded(model: Model, log: Path, question: str) -> tuple[str, lis
     return answer
 
 
-def batches_for(fake: FakeOpenRouter) -> OpenRouterBatches:
+def batches_for(fake: FakeOpenRouter, *, not_found_attempts: int = 10) -> OpenRouterBatches:
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(fake))
     return OpenRouterBatches(
-        "test-key", base_url="https://openrouter.ai/api/v1", client=client, wait_seconds=0
+        "test-key",
+        base_url="https://openrouter.ai/api/v1",
+        client=client,
+        wait_seconds=0,
+        not_found_attempts=not_found_attempts,
+        not_found_seconds=0,
     )
 
 
@@ -532,3 +546,37 @@ async def test_run_and_regrade_in_batch_mode_then_replay(tmp_path: Path) -> None
     assert await replay_regrades(
         data, out, "openrouter:vendor/judge", "flat", models=offline_models
     ) == (1, [])
+
+
+@pytest.mark.anyio
+async def test_a_batch_not_found_just_after_submit_is_waited_for(tmp_path: Path) -> None:
+    fake = FakeOpenRouter(hidden_reads=3)
+    book = BatchBook(tmp_path / "book.db")
+    models = batch_models(book)
+
+    outcome = await drive(
+        ["q?"],
+        lambda q: ask_recorded(models(MODEL), tmp_path / "q.db", q),
+        book=book,
+        batches=batches_for(fake),
+        poll_seconds=0,
+    )
+    assert outcome.done["q?"][0] == "q? -> found q?"
+
+
+@pytest.mark.anyio
+async def test_a_batch_that_never_shows_up_fails_loudly(tmp_path: Path) -> None:
+    fake = FakeOpenRouter(hidden_reads=100)
+    book = BatchBook(tmp_path / "book.db")
+    models = batch_models(book)
+
+    with pytest.raises(BatchAPIError, match="404"):
+        await drive(
+            ["q?"],
+            lambda q: ask_recorded(models(MODEL), tmp_path / "q.db", q),
+            book=book,
+            batches=batches_for(fake, not_found_attempts=2),
+            poll_seconds=0,
+        )
+    # Still open in the book, so a later run polls it again rather than resubmitting.
+    assert len(book.open_batches()) == 1
