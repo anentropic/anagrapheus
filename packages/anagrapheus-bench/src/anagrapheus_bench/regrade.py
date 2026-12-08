@@ -60,16 +60,24 @@ class RegradeConfig(BaseModel, frozen=True):
     created: str
     #: Regrades from before the setting were verbatim.
     judge_input: JudgeInput = "verbatim"
+    #: Whether the judge's calls go through OpenRouter's Batch API, at its batch rates.
+    batch: bool = False
 
     @classmethod
     def new(
-        cls, judge: str, prices: dict[str, Price], *, judge_input: JudgeInput = "flat"
+        cls,
+        judge: str,
+        prices: dict[str, Price],
+        *,
+        judge_input: JudgeInput = "flat",
+        batch: bool = False,
     ) -> RegradeConfig:
         """A config stamped with the current time."""
         return cls(
             judge=judge,
             prices=prices,
             judge_input=judge_input,
+            batch=batch,
             created=datetime.now(UTC).isoformat(timespec="seconds"),
         )
 

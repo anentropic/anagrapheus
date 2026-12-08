@@ -15,6 +15,8 @@ The ``anagrapheus-bench`` command: prepare the data, run an arm, report, replay.
         --judge openrouter:anthropic/claude-sonnet-5.5
     anagrapheus-bench regrade bench-runs/beam-b-deepseek-dev \
         --judge openrouter:openai/gpt-4.1-mini --judge-input verbatim
+    anagrapheus-bench regrade bench-runs/a-deepseek --batch \
+        --judge openrouter:openai/gpt-5.6-luna
     anagrapheus-bench analyze --write bench-runs/m3-analysis.md
     anagrapheus-bench handcheck draw bench-runs/m3-handcheck
     anagrapheus-bench extract --conversations 1,5 \
@@ -24,6 +26,12 @@ A run directory holds ``config.json``, one log per question under ``logs/`` (eve
 M0's logs also hold the haystack) and one result per question under ``results/``.
 ``run`` resumes: a question with a result is skipped, so a run that stopped part-way is
 finished by running it again.
+
+``run --batch`` and ``regrade --batch`` make every model call through OpenRouter's Batch
+API, at its batch prices, in lockstep rounds (:mod:`anagrapheus_bench.batch`). The pins and
+logs are the same as a live run's, and replay the same way. The book of requests and
+answers is ``batch.db`` in the run (or regrade) directory; running the command again
+resumes, waiting for any batch still open first.
 
 BEAM runs grade with :data:`~anagrapheus_bench.beam.PRIMARY_JUDGE`, shown the question and
 reference answer; the secondary grade, BEAM's own judge and protocol, is a ``regrade``
@@ -45,6 +53,13 @@ from pydantic_ai.models import infer_model
 
 from anagrapheus.timeline import SQLiteEventStore
 from anagrapheus_bench import analysis, beam, dataset
+from anagrapheus_bench.batch import (
+    BatchAPIError,
+    BatchBook,
+    OpenRouterBatches,
+    batch_models,
+    drive,
+)
 from anagrapheus_bench.dataset import read_index, select
 from anagrapheus_bench.extract import (
     DEFAULT_EXTRACTOR,
@@ -74,6 +89,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
 
     from anagrapheus.timeline import StoredEvent
+    from anagrapheus_bench.batch import Outcome
     from anagrapheus_bench.dataset import IndexEntry
     from anagrapheus_bench.run import ModelFactory, QuestionResult
 
@@ -108,37 +124,115 @@ async def run(
     *,
     concurrency: int = 4,
     models: ModelFactory = infer_model,
+    batches: OpenRouterBatches | None = None,
+    retry_errors: bool = False,
+    poll_seconds: float = 60.0,
 ) -> list[QuestionResult]:
-    """Answer every selected question that has no result yet; return the new results."""
+    """
+    Answer every selected question that has no result yet; return the new results.
+
+    A run whose config says ``batch`` makes its model calls through OpenRouter's Batch
+    API in lockstep rounds (see :mod:`anagrapheus_bench.batch`), keeping its book in
+    ``out/batch.db``. ``models`` is then unused; ``batches`` is the API client (tests pass
+    a fake), polled every ``poll_seconds``. ``retry_errors`` queues afresh the requests a
+    batch answered with an error, which otherwise fail their questions the same way every
+    time.
+    """
     (out / "logs").mkdir(parents=True, exist_ok=True)
     (out / "results").mkdir(parents=True, exist_ok=True)
     entries = _selected(config, data)
     todo = [entry for entry in entries if not _result_path(out, entry.question_id).exists()]
     _log.info("%d selected, %d to run", len(entries), len(todo))
-    gate = asyncio.Semaphore(concurrency)
     done: list[QuestionResult] = []
+
+    async def answer(entry: IndexEntry, models: ModelFactory) -> QuestionResult:
+        task = load_task(config.benchmark, data, entry.question_id)
+        log = out / "logs" / f"{entry.question_id}.db"
+        result = await record_question(task, config, log, models=models)
+        _result_path(out, entry.question_id).write_text(result.model_dump_json(indent=1))
+        done.append(result)
+        _log.info(
+            "%s %s score %.2f $%.4f",
+            entry.question_id,
+            entry.question_type,
+            result.score,
+            result.cost_usd,
+        )
+        return result
+
+    if config.batch:
+        by_id = {entry.question_id: entry for entry in todo}
+        await _batched(
+            list(by_id),
+            lambda question_id, batch_models: answer(by_id[question_id], batch_models),
+            out,
+            concurrency=concurrency,
+            batches=batches,
+            retry_errors=retry_errors,
+            poll_seconds=poll_seconds,
+        )
+        return done
+
+    gate = asyncio.Semaphore(concurrency)
 
     async def one(entry: IndexEntry) -> None:
         async with gate:
-            task = load_task(config.benchmark, data, entry.question_id)
-            log = out / "logs" / f"{entry.question_id}.db"
-            result = await _attempt(
-                entry.question_id, lambda: record_question(task, config, log, models=models)
-            )
-            if result is None:
-                return
-            _result_path(out, entry.question_id).write_text(result.model_dump_json(indent=1))
-            done.append(result)
-            _log.info(
-                "%s %s score %.2f $%.4f",
-                entry.question_id,
-                entry.question_type,
-                result.score,
-                result.cost_usd,
-            )
+            await _attempt(entry.question_id, lambda: answer(entry, models))
 
     await asyncio.gather(*(one(entry) for entry in todo))
     return done
+
+
+async def _batched[T](
+    units: Sequence[str],
+    attempt: Callable[[str, ModelFactory], Awaitable[T]],
+    where: Path,
+    *,
+    concurrency: int,
+    batches: OpenRouterBatches | None,
+    retry_errors: bool,
+    poll_seconds: float,
+) -> Outcome[str, T]:
+    """
+    Run ``attempt`` over ``units`` through the Batch API, with the book in ``where``.
+
+    A unit that fails is logged and left without a result, as a live run leaves one that
+    failed every attempt; the next run tries it again. A refusal that stops a live run
+    (no credit, a bad key) stops this one too.
+    """
+    book = BatchBook(where / "batch.db")
+    client = batches if batches is not None else OpenRouterBatches()
+    try:
+        if retry_errors:
+            _log.info("queued %d errored request(s) afresh", book.forget_errors())
+        models = batch_models(book)
+        outcome = await drive(
+            units,
+            lambda unit: attempt(unit, models),
+            book=book,
+            batches=client,
+            concurrency=concurrency,
+            poll_seconds=poll_seconds,
+        )
+    finally:
+        if batches is None:
+            await client.aclose()
+        counts = book.counts()
+        cost = book.cost_usd()
+        book.close()
+    for unit, error in outcome.failed.items():
+        if isinstance(error, ModelHTTPError) and error.status_code in _FATAL_STATUS:
+            raise RunStopped(f"{error.status_code}: {error.body}") from error
+        _log.error("%s failed: %r", unit, error)
+    _log.info(
+        "batch mode: %d done, %d failed in %d round(s); book %s; batches cost $%.4f",
+        len(outcome.done),
+        len(outcome.failed),
+        outcome.rounds,
+        counts,
+        cost,
+    )
+    return outcome
 
 
 async def replay_run(
@@ -169,11 +263,16 @@ async def regrade(
     *,
     concurrency: int = 4,
     models: ModelFactory = infer_model,
+    batches: OpenRouterBatches | None = None,
+    retry_errors: bool = False,
+    poll_seconds: float = 60.0,
 ) -> list[Regraded]:
     """
     Grade every answer in the run under ``out`` again with ``config``'s judge.
 
-    Answers cut short are skipped: they were never graded. Resumes like :func:`run`.
+    Answers cut short are skipped: they were never graded. Resumes like :func:`run`, and
+    batches like it too when ``config`` says ``batch``, keeping its book beside the
+    regrade's logs.
     """
     run_config = load_config(out)
     where = regrade_dir(out, config.judge, config.judge_input)
@@ -184,28 +283,41 @@ async def regrade(
     answered = [r for r in load_results(out) if r.error is None]
     todo = [r for r in answered if not _result_path(where, r.question_id).exists()]
     _log.info("%d answered, %d to regrade with %s", len(answered), len(todo), config.judge)
-    gate = asyncio.Semaphore(concurrency)
     done: list[Regraded] = []
+
+    async def grade(result: QuestionResult, models: ModelFactory) -> Regraded:
+        task = load_task(run_config.benchmark, data, result.question_id)
+        log = where / "logs" / f"{result.question_id}.db"
+        regraded = await record_regrade(task, result, config, log, models=models)
+        _result_path(where, result.question_id).write_text(regraded.model_dump_json(indent=1))
+        done.append(regraded)
+        _log.info(
+            "%s score %.2f -> %.2f $%.4f",
+            result.question_id,
+            result.score,
+            regraded.score,
+            regraded.judge.cost_usd,
+        )
+        return regraded
+
+    if config.batch:
+        by_id = {result.question_id: result for result in todo}
+        await _batched(
+            list(by_id),
+            lambda question_id, batch_models: grade(by_id[question_id], batch_models),
+            where,
+            concurrency=concurrency,
+            batches=batches,
+            retry_errors=retry_errors,
+            poll_seconds=poll_seconds,
+        )
+        return done
+
+    gate = asyncio.Semaphore(concurrency)
 
     async def one(result: QuestionResult) -> None:
         async with gate:
-            task = load_task(run_config.benchmark, data, result.question_id)
-            log = where / "logs" / f"{result.question_id}.db"
-            regraded = await _attempt(
-                result.question_id,
-                lambda: record_regrade(task, result, config, log, models=models),
-            )
-            if regraded is None:
-                return
-            _result_path(where, result.question_id).write_text(regraded.model_dump_json(indent=1))
-            done.append(regraded)
-            _log.info(
-                "%s score %.2f -> %.2f $%.4f",
-                result.question_id,
-                result.score,
-                regraded.score,
-                regraded.judge.cost_usd,
-            )
+            await _attempt(result.question_id, lambda: grade(result, models))
 
     await asyncio.gather(*(one(result) for result in todo))
     return done
@@ -268,8 +380,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         out = Path(args.out)
         config = _config(args, out)
         try:
-            asyncio.run(run(config, _data(args, benchmark), out, concurrency=args.concurrency))
-        except RunStopped as stopped:
+            asyncio.run(
+                run(
+                    config,
+                    _data(args, benchmark),
+                    out,
+                    concurrency=args.concurrency,
+                    retry_errors=args.retry_errors,
+                )
+            )
+        except (RunStopped, BatchAPIError) as stopped:
             print(f"run stopped, the provider refused: {stopped}", file=sys.stderr)
             return 2
         print(summarize(config, load_results(out)))
@@ -307,13 +427,26 @@ def _regrade_command(args: argparse.Namespace) -> int:
         for question_id in differ:
             print(f"  differs: {question_id}")
         return 1 if differ else 0
+    batch = cast("bool", args.batch)
     if (where / "config.json").exists():
         config = load_regrade_config(where)
+        if config.batch != batch:
+            sys.exit(f"{where} was started {'with' if config.batch else 'without'} --batch")
     else:
-        config = RegradeConfig.new(judge, fetch_prices([judge]), judge_input=shown)
+        config = RegradeConfig.new(
+            judge, fetch_prices([judge], batch=batch), judge_input=shown, batch=batch
+        )
     try:
-        asyncio.run(regrade(config, data, out, concurrency=args.concurrency))
-    except RunStopped as stopped:
+        asyncio.run(
+            regrade(
+                config,
+                data,
+                out,
+                concurrency=args.concurrency,
+                retry_errors=args.retry_errors,
+            )
+        )
+    except (RunStopped, BatchAPIError) as stopped:
         print(f"regrade stopped, the provider refused: {stopped}", file=sys.stderr)
         return 2
     first = load_config(out)
@@ -477,6 +610,7 @@ def _config(args: argparse.Namespace, out: Path) -> RunConfig:
     )
     given = cast("str | None", args.conversations)
     conversations = [c.strip() for c in given.split(",") if c.strip()] if given else None
+    batch = cast("bool", args.batch)
     path = out / "config.json"
     if path.exists():
         existing = load_config(out)
@@ -491,6 +625,7 @@ def _config(args: argparse.Namespace, out: Path) -> RunConfig:
             existing.instructions,
             existing.conversations,
             existing.judge_input,
+            existing.batch,
         )
         wanted = (
             benchmark,
@@ -503,6 +638,7 @@ def _config(args: argparse.Namespace, out: Path) -> RunConfig:
             instructions,
             conversations,
             shown,
+            batch,
         )
         if same != wanted or existing.seed != seed:
             sys.exit(f"{out} holds a different run; choose another directory")
@@ -520,11 +656,12 @@ def _config(args: argparse.Namespace, out: Path) -> RunConfig:
             types=types,
             per_type=per_type,
             seed=seed,
-            prices=fetch_prices(models),
+            prices=fetch_prices(models, batch=batch),
             extractor=extractor,
             instructions=instructions,
             conversations=conversations,
             judge_input=shown,
+            batch=batch,
         )
     out.mkdir(parents=True, exist_ok=True)
     path.write_text(config.model_dump_json(indent=1))
@@ -612,6 +749,16 @@ def _parser() -> argparse.ArgumentParser:
         help=f"arm B's extraction instructions (default: {LATEST})",
     )
     r.add_argument("--concurrency", type=int, default=4)
+    r.add_argument(
+        "--batch",
+        action="store_true",
+        help="make every model call through OpenRouter's Batch API, at its batch prices",
+    )
+    r.add_argument(
+        "--retry-errors",
+        action="store_true",
+        help="queue afresh the requests a batch answered with an error (with --batch)",
+    )
 
     s = commands.add_parser("report", help="summarise a run")
     s.add_argument("out")
@@ -625,6 +772,16 @@ def _parser() -> argparse.ArgumentParser:
     g.add_argument("--data", help=data_help)
     g.add_argument("--concurrency", type=int, default=4)
     g.add_argument("--replay", action="store_true", help="replay the regrade offline and compare")
+    g.add_argument(
+        "--batch",
+        action="store_true",
+        help="make every model call through OpenRouter's Batch API, at its batch prices",
+    )
+    g.add_argument(
+        "--retry-errors",
+        action="store_true",
+        help="queue afresh the requests a batch answered with an error (with --batch)",
+    )
 
     x = commands.add_parser("extract", help="extract L0 beliefs from BEAM conversations")
     x.add_argument("--conversations", required=True, help="comma-separated ids, e.g. 1,5,20")

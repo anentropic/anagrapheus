@@ -544,7 +544,7 @@ async def test_context_regrade_shows_the_judge_the_question(data: Path, tmp_path
 def test_run_defaults_to_the_primary_judge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from anagrapheus_bench import cli
 
-    def no_prices(models: list[str]) -> dict[str, Price]:
+    def no_prices(models: list[str], *, batch: bool = False) -> dict[str, Price]:
         return {}
 
     monkeypatch.setattr(cli, "fetch_prices", no_prices)

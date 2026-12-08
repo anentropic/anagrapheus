@@ -92,9 +92,16 @@ def route_id(model: str) -> str:
     return model.removeprefix(_PREFIX)
 
 
-def fetch_prices(models: Iterable[str]) -> dict[str, Price]:
-    """Today's OpenRouter price for each of ``models`` (pydantic-ai model strings)."""
-    wanted = {route_id(model): model for model in models if model.startswith(_PREFIX)}
+def fetch_prices(models: Iterable[str], *, batch: bool = False) -> dict[str, Price]:
+    """
+    Today's OpenRouter price for each of ``models`` (pydantic-ai model strings).
+
+    With ``batch``, the price of each model's ``:batch`` variant, keyed by the plain model
+    string all the same: a batched call is the same call, billed at the batch rate. A
+    model with no batch variant has no batch price, and is an error.
+    """
+    suffix = ":batch" if batch else ""
+    wanted = {route_id(model) + suffix: model for model in models if model.startswith(_PREFIX)}
     if not wanted:
         return {}
     with urllib.request.urlopen(_MODELS_URL, timeout=30) as response:  # noqa: S310 -- fixed https URL
@@ -111,5 +118,6 @@ def fetch_prices(models: Iterable[str]) -> dict[str, Price]:
     }
     missing = set(wanted.values()) - set(prices)
     if missing:
-        raise ValueError(f"OpenRouter lists no price for {sorted(missing)}")
+        kind = "batch price" if batch else "price"
+        raise ValueError(f"OpenRouter lists no {kind} for {sorted(missing)}")
     return prices

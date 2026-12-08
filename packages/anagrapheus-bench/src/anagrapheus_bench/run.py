@@ -121,6 +121,9 @@ class RunConfig(BaseModel, frozen=True):
     #: Whether an Anthropic answerer marks its prompts for caching (see
     #: :func:`answerer_settings`). Runs from before the setting did not.
     cache: bool = False
+    #: Whether the run's model calls go through OpenRouter's Batch API, priced at its
+    #: batch rates (see :mod:`anagrapheus_bench.batch`). Runs from before were live.
+    batch: bool = False
 
     @classmethod
     def new(
@@ -140,6 +143,7 @@ class RunConfig(BaseModel, frozen=True):
         conversations: list[str] | None = None,
         judge_input: JudgeInput = "flat",
         cache: bool = True,
+        batch: bool = False,
     ) -> RunConfig:
         """A config stamped with the current time."""
         if (arm == "A-sub") != (retriever is not None):
@@ -164,6 +168,7 @@ class RunConfig(BaseModel, frozen=True):
             seed=seed,
             conversations=conversations,
             cache=cache,
+            batch=batch,
             prices=prices,
             created=datetime.now(UTC).isoformat(timespec="seconds"),
         )
