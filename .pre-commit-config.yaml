@@ -3,8 +3,12 @@ exclude: ^\.planning/
 repos:
   - repo: builtin
     hooks:
+      # BEAM's judge prompt is copied verbatim, whitespace and all: it is part of every
+      # recorded judge request, so changing it would break replay of recorded runs.
       - id: trailing-whitespace
+        exclude: beam_judge_prompt\.txt$
       - id: end-of-file-fixer
+        exclude: beam_judge_prompt\.txt$
       - id: check-json
       - id: check-toml
       - id: check-yaml

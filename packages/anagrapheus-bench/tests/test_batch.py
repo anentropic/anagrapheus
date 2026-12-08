@@ -29,11 +29,6 @@ from anagrapheus.timeline import (
     ReplayPins,
     SQLiteEventStore,
 )
-from anagrapheus_bench.cli import regrade, replay_regrades, replay_run, run
-from anagrapheus_bench.dataset import prepare
-from anagrapheus_bench.prices import Price
-from anagrapheus_bench.regrade import RegradeConfig
-from anagrapheus_bench.run import RunConfig
 from anagrapheus_bench.batch import (
     BatchBook,
     BatchTransport,
@@ -43,6 +38,11 @@ from anagrapheus_bench.batch import (
     is_deferred,
     request_id,
 )
+from anagrapheus_bench.cli import regrade, replay_regrades, replay_run, run
+from anagrapheus_bench.dataset import prepare
+from anagrapheus_bench.prices import Price
+from anagrapheus_bench.regrade import RegradeConfig
+from anagrapheus_bench.run import RunConfig
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
