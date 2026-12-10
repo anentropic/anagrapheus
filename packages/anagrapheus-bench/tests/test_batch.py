@@ -580,3 +580,62 @@ async def test_a_batch_that_never_shows_up_fails_loudly(tmp_path: Path) -> None:
         )
     # Still open in the book, so a later run polls it again rather than resubmitting.
     assert len(book.open_batches()) == 1
+
+
+# --- OmniToM in batch mode -------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_omnitom_runs_in_batch_mode_then_replays(tmp_path: Path) -> None:
+    from anagrapheus_bench.omnitom.data import DIMENSIONS, GoldBelief, Labels, Story
+    from anagrapheus_bench.omnitom.run import OmniConfig
+    from anagrapheus_bench.omnitom.run import replay_run as replay_omnitom
+    from anagrapheus_bench.omnitom.run import run as run_omnitom
+
+    gold = Labels(
+        order="0",
+        truth_status="True",
+        knowledge_access="Public",
+        representation="Explicit",
+        content_type="Location",
+        mental_source="Narration",
+        context="Neutral",
+    )
+    story = Story(
+        story_id=1,
+        story_category="False Belief Task",
+        story="The ball is in the box.",
+        beliefs=[GoldBelief(actor="world", belief="The ball is in the box", labels=gold)],
+    )
+
+    def labeller(body: Json) -> Json:
+        row = "| world | The ball is in the box | " + " | ".join(gold.get(d) for d in DIMENSIONS)
+        return {
+            "id": "gen-1",
+            "object": "chat.completion",
+            "created": 1,
+            "model": body["model"],
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "stop",
+                    "message": {"role": "assistant", "content": row},
+                }
+            ],
+            "usage": {"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
+        }
+
+    fake = FakeOpenRouter(respond=labeller)
+    config = OmniConfig.new(
+        arm="A", model=MODEL, split="dev", dev_per_category=1, prices={}, batch=True
+    )
+    out = tmp_path / "omnitom"
+    out.mkdir()
+    (out / "config.json").write_text(config.model_dump_json())
+
+    results = await run_omnitom(config, [story], out, batches=batches_for(fake), poll_seconds=0)
+
+    assert [r.score.overall for r in results] == [1.0]
+    assert [len(ids) for ids in fake.submitted] == [1]
+    assert fake.sync_calls == 0
+    assert await replay_omnitom([story], out, models=offline_models) == (1, [])
