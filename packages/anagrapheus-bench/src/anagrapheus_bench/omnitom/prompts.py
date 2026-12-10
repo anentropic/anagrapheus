@@ -73,12 +73,14 @@ Instead, for every belief, in order, record:
 chain. "Ann | The ball is in the box" has ["Ann"]. "Ann | Bob thinks the ball is in the \
 box" has ["Ann", "Bob"]. "Ann | Bob thinks Cal thinks it is in the box" has ["Ann", "Bob", \
 "Cal"]. Use the story's exact names.
-- topic and value: the question the innermost proposition answers, and its answer, as \
-short lowercase phrases, so that beliefs about the same question share a topic and \
-beliefs that answer it differently get different values. "The ball is in the box" is \
-topic "location of the ball", value "box". "The ball is in the basket" is the same topic, \
-value "basket". "Ann likes swings" is topic "whether ann likes swings", value "yes". Reuse \
-a topic word for word whenever two beliefs are about the same question.
+- world_row: for a character's belief, the number of the "world" belief that states the \
+same innermost proposition, or that it directly contradicts; null if no world belief is \
+about the same thing. For a "world" belief, null.
+- relation: "same" if the belief states what that world row states, "conflicts" if it \
+contradicts it.
+- supersedes: for a "world" belief only, the number of an earlier world belief that this \
+one makes no longer true ("The ball is in the basket" supersedes "The ball is in the \
+box" once the ball is moved); otherwise null.
 - sources: the numbers of the events the holder's belief comes from. For a nested belief, \
 the events the innermost holder's belief comes from.
 - current: false only if the holder takes it to be how things were rather than how they \

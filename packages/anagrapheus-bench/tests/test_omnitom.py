@@ -116,15 +116,14 @@ READING = Reading(
 
 
 def link(
-    index: int, holders: list[str], topic: str, value: str, sources: list[int], **rest: Any
+    index: int, holders: list[str], world_row: int | None, sources: list[int], **rest: Any
 ) -> Link:  # noqa: ANN401
     gold = STORY.beliefs[index].labels
     return Link.model_validate(
         {
             "index": index,
             "holders": holders,
-            "topic": topic,
-            "value": value,
+            "world_row": world_row,
             "sources": sources,
             "representation": gold.representation,
             "content_type": gold.content_type,
@@ -135,13 +134,13 @@ def link(
 
 LINKS = Links(
     beliefs=[
-        link(0, [], "location of the ball", "box", [1]),
-        link(1, [], "bob leaves", "yes", [2]),
-        link(2, [], "location of the ball", "basket", [3]),
-        link(3, ["Ann"], "location of the ball", "box", [1], current=False),
-        link(4, ["Ann"], "location of the ball", "basket", [3]),
-        link(5, ["Bob"], "location of the ball", "box", [1]),
-        link(6, ["Ann", "Bob"], "location of the ball", "box", [1]),
+        link(0, [], None, [1]),
+        link(1, [], None, [2]),
+        link(2, [], None, [3], supersedes=0),
+        link(3, ["Ann"], 0, [1], current=False),
+        link(4, ["Ann"], 2, [3]),
+        link(5, ["Bob"], 0, [1]),
+        link(6, ["Ann", "Bob"], 0, [1]),
     ]
 )
 
@@ -285,3 +284,21 @@ async def test_a_rate_limited_story_is_tried_again(tmp_path: Path) -> None:
     assert attempts["n"] == 2
     # Replayed under the same model, whose name is part of every pin key.
     assert await replay_run([STORY], out, models=lambda name: FunctionModel(limited)) == (1, [])
+
+
+def test_bad_row_links_are_ignored_not_fatal() -> None:
+    bad = Links(
+        beliefs=[
+            link(0, [], None, [1], supersedes=2),  # a cycle with row 2
+            link(1, [], None, [2]),
+            link(2, [], None, [3], supersedes=0),
+            link(3, ["Ann"], 5, [1], current=False),  # row 5 is not a world row
+            link(4, ["Ann"], 2, [3]),
+            link(5, ["Bob"], 0, [1]),
+            link(6, ["Ann", "Bob"], 99, [1]),  # no such row
+        ]
+    )
+    derived = derive(STORY, READING, bad)
+    assert derived[3].truth_status == "Unknown"
+    assert derived[6].truth_status == "Unknown"
+    assert derived[4].truth_status in ("True", "False")

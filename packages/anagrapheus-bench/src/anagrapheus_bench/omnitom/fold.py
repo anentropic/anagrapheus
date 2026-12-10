@@ -1,33 +1,41 @@
 """
 Arm B's derivation: a story's events and linked beliefs, folded through anagrapheus.
 
-Everything the model said is first written to an anagrapheus timeline as events: one
-:class:`Happened` per story event, then a belief event per belief, its ``causation_id``
-the last source event, so each belief's provenance is in the log. A
+**The vocabulary is the story's own world rows.** A belief store compares beliefs by what
+they are about, so it is only as good as the identities it is given. Rather than have
+the model invent a topic name for every belief (and word the same topic two ways), the
+model only points: each character's belief at the ``world`` row it states or contradicts,
+each world row at the earlier world row it supersedes. A chain of world rows linked by
+supersession is one topic; a row's value is the row itself.
+
+Everything is written to an anagrapheus timeline: one :class:`Happened` per story event,
+then a belief event per belief, its ``causation_id`` its last source event. A
 :class:`~anagrapheus.beliefs.BeliefFold` folds the beliefs into doxastica, one scope per
-holder chain (``world``, ``Ann``, ``Ann>Bob``), and the structural labels are read off
+holder chain (``world``, ``ann``, ``ann>bob``), and the structural labels are read off
 the store and the log:
 
 - **order**: the depth of the holder chain.
 - **truth status**: the belief against its *reference scope*: ``world`` for a first-order
-  belief, the inner holder's scope for a nested one (``Ann>Bob`` against ``Bob``), with
-  :func:`~anagrapheus.beliefs.divergence` doing the comparing. Agreement is True; a
-  difference is False unless the holder holds it as a recollection, which is accurate
-  recall and True; a topic the reference never settles is Unknown.
-- **context**: Temporal when the belief is a recollection, or when its topic was later
-  revised in the reference scope; otherwise the model's frame (Deceptive,
-  Counterfactual), else Neutral.
-- **knowledge access**: from who perceived the belief's source events: everyone in the
-  story is Public, more than one is Shared, one is Private. A nested belief, and a false
-  one, is Private.
-- **mental source**: Narration for ``world``; for a holder, Testimony if a source is
-  speech addressed to them, Memory if they perceived it but had left by the end or it is
-  backstory, Perception if they perceived it, otherwise Inference.
+  belief, the inner holder's scope for a nested one, with
+  :func:`~anagrapheus.beliefs.divergence` finding disagreement. Agreement is True; a
+  difference is False unless the holder holds it as a recollection of what the reference
+  once held (accurate recall, True); a belief tied to no world row is Unknown.
+- **context**: Temporal when the belief is a recollection, or its value was later revised
+  away in the reference scope; otherwise the model's frame (Deceptive, Counterfactual),
+  else Neutral.
+- **knowledge access**: a world fact by who perceived it (everyone Public, several Shared,
+  one Private). A character's belief is Public or Shared only if it is a world fact that
+  every one of them, or several, also hold in their own scopes (mutually known);
+  otherwise, and for a nested or a false belief, Private.
+- **mental source**: Narration for ``world``. A character's belief is Testimony if a source
+  is speech addressed to them; Perception if it is a world fact whose events they
+  perceived (Memory if they had left by the end, or it is backstory); otherwise
+  Inference.
 
 Representation and content type are about the proposition's wording and meaning, not
 its structure, and come from the model.
 
-These rules encode the paper's label definitions (appendix D.3), and are tuned on the
+The rules encode the paper's label definitions (appendix D.3), and are tuned on the
 development split only.
 """
 
@@ -100,12 +108,18 @@ class Reading(BaseModel, frozen=True):
 
 
 class Link(BaseModel, frozen=True):
-    """One belief tied to its holders, its claim and its source events (arm B)."""
+    """One belief tied to its holders, a world row and its source events (arm B)."""
 
     index: int = Field(description="the belief's number in the table")
     holders: list[str]
-    topic: str
-    value: str
+    world_row: int | None = Field(
+        default=None,
+        description="a character's belief: the world row it states or contradicts, if any",
+    )
+    relation: Literal["same", "conflicts"] = "same"
+    supersedes: int | None = Field(
+        default=None, description="a world row: the earlier world row it makes no longer true"
+    )
     sources: list[int] = Field(default_factory=list[int])
     current: bool = True
     representation: Literal["Explicit", "Implicit"]
@@ -158,20 +172,49 @@ _PREDICATES: Final = PredicateRegistry(
 )
 
 
-def _norm(name: str) -> str:
-    return " ".join(name.lower().split())
-
-
-def _holders(link: Link) -> list[str]:
-    """The link's holder chain, normalized, with any stray ``world`` dropped."""
-    return [_norm(h) for h in link.holders if _norm(h) not in ("", WORLD)]
-
-
-def _scope(holders: list[str]) -> str:
-    return ">".join(holders) if holders else WORLD
-
-
 # --- The derivation --------------------------------------------------------------------
+
+
+class _Claim:
+    """What a belief claims, in the store's terms: a topic and a value."""
+
+    def __init__(self, topic: uuid.UUID, value: str) -> None:
+        self.topic = topic
+        self.value = value
+
+
+def _topics(story: Story, links: dict[int, Link]) -> tuple[dict[int, uuid.UUID], dict[int, int]]:
+    """
+    Each world row's topic, and its depth in its supersession chain.
+
+    Rows linked by ``supersedes`` share a topic; an unlinked world row is its own topic.
+    A link to a row that is not a world row, or that would make a cycle, is ignored.
+    """
+    world = {i for i, b in enumerate(story.beliefs) if _norm(b.actor) == WORLD}
+    parent: dict[int, int] = {}
+    for i in sorted(world):
+        link = links.get(i)
+        earlier = link.supersedes if link is not None else None
+        if earlier is not None and earlier in world and earlier != i:
+            parent[i] = earlier
+
+    def root(i: int) -> tuple[int, int]:
+        seen = {i}
+        depth = 0
+        while i in parent and parent[i] not in seen:
+            i = parent[i]
+            seen.add(i)
+            depth += 1
+        return i, depth
+
+    ids: dict[int, uuid.UUID] = {}
+    topics: dict[int, uuid.UUID] = {}
+    depths: dict[int, int] = {}
+    for i in sorted(world):
+        top, depth = root(i)
+        topics[i] = ids.setdefault(top, uuid.uuid7())
+        depths[i] = depth
+    return topics, depths
 
 
 def derive(story: Story, reading: Reading, links: Links) -> list[Labels]:
@@ -194,9 +237,6 @@ def derive(story: Story, reading: Reading, links: Links) -> list[Labels]:
         projector = Projector(store, EventReader(store, UpcastRegistry(), types), [fold])
         writer = BeliefEvents(types, _PREDICATES)
         events = {event.number: event for event in reading.events}
-
-        # The events first, then the beliefs in story order of their last source, world
-        # first, so a revision lands after what it revises.
         event_ids: dict[int, uuid.UUID] = {}
         for event in sorted(reading.events, key=lambda e: e.number):
             pending = types.pending(
@@ -213,24 +253,40 @@ def derive(story: Story, reading: Reading, links: Links) -> list[Labels]:
             store.append([pending])
             event_ids[event.number] = pending.envelope.event_id
 
-        topics: dict[str, uuid.UUID] = {}
         linked = {
             link.index: link for link in links.beliefs if 0 <= link.index < len(story.beliefs)
         }
-        ordered = sorted(
-            linked.values(),
-            key=lambda link: (len(_holders(link)) > 0, _when(link, events), link.index),
-        )
-        for link in ordered:
-            topic = topics.setdefault(_norm(link.topic), uuid.uuid7())
+        topics, depths = _topics(story, linked)
+        claims: dict[int, _Claim] = {}
+        for index, link in linked.items():
+            if index in topics:
+                claims[index] = _Claim(topics[index], f"row {index}")
+            elif link.world_row is not None and link.world_row in topics:
+                row = f"row {link.world_row}"
+                value = row if link.relation == "same" else f"not {row}"
+                claims[index] = _Claim(topics[link.world_row], value)
+            else:
+                claims[index] = _Claim(uuid.uuid7(), "unattested")
+
+        # World facts first, each after the facts it supersedes; then the holders' beliefs
+        # in story order of their last source, so a revision lands after what it revises.
+        def order(index: int) -> tuple[int, int, int, int]:
+            link = linked[index]
+            world = index in topics
+            return (0 if world else 1, depths.get(index, 0), _when(link, events), index)
+
+        for index in sorted(linked, key=order):
+            link = linked[index]
             last = max((n for n in link.sources if n in event_ids), default=None)
+            claim = claims[index]
+            scope = WORLD if index in topics else _scope(_holders(link))
             store.append(
                 [
                     writer.revise(
-                        _scope(_holders(link)),
+                        scope,
                         "claim",
-                        (topic,),
-                        _norm(link.value),
+                        (claim.topic,),
+                        claim.value,
                         causation_id=event_ids[last] if last is not None else None,
                     )
                 ]
@@ -245,30 +301,72 @@ def derive(story: Story, reading: Reading, links: Links) -> list[Labels]:
             if link is None:
                 labels.append(_fallback(belief.actor))
                 continue
-            labels.append(_labels(link, fold, topics, events, everyone=everyone, present=present))
+            world_link = linked.get(link.world_row) if link.world_row is not None else None
+            labels.append(
+                _labels(
+                    link,
+                    claims[index],
+                    world=index in topics,
+                    world_link=world_link if link.relation == "same" else None,
+                    fold=fold,
+                    events=events,
+                    everyone=everyone,
+                    present=present,
+                )
+            )
         return labels
     finally:
         store.close()
 
 
+def _norm(name: str) -> str:
+    return " ".join(name.lower().split())
+
+
+def _holders(link: Link) -> list[str]:
+    """The link's holder chain, normalized, with any stray ``world`` dropped."""
+    return [_norm(h) for h in link.holders if _norm(h) not in ("", WORLD)]
+
+
+def _scope(holders: list[str]) -> str:
+    return ">".join(holders) if holders else WORLD
+
+
 def _when(link: Link, events: dict[int, Event]) -> int:
-    known = [n for n in link.sources if n in events]
-    return max(known, default=0)
+    return max((n for n in link.sources if n in events), default=0)
+
+
+def _history(fold: BeliefFold, scope: str, claim: _Claim) -> list[object]:
+    belief_id = _PREDICATES.belief_id("claim", claim.topic)
+    return [
+        state.value for state in fold.store.get_revision_chain(belief_id) if state.scope_id == scope
+    ]
+
+
+def _current(fold: BeliefFold, scope: str, claim: _Claim) -> object | None:
+    belief_id = _PREDICATES.belief_id("claim", claim.topic)
+    for state in fold.store.query_scope(scope, BeliefFilter()):
+        if state.belief_id == belief_id:
+            return state.value
+    return None
 
 
 def _labels(
     link: Link,
-    fold: BeliefFold,
-    topics: dict[str, uuid.UUID],
-    events: dict[int, Event],
+    claim: _Claim,
     *,
+    world: bool,
+    world_link: Link | None,
+    fold: BeliefFold,
+    events: dict[int, Event],
     everyone: set[str],
     present: set[str],
 ) -> Labels:
-    holders = _holders(link)
-    order = min(len(holders), 3)
+    holders = [] if world else _holders(link)
     sources = [events[n] for n in link.sources if n in events]
-    truth, outdated = _truth(link, fold, topics)
+    if world_link is not None:
+        sources += [events[n] for n in world_link.sources if n in events]
+    truth, outdated = _truth(link, claim, holders, fold)
     context = (
         "Temporal"
         if not link.current or outdated
@@ -277,19 +375,17 @@ def _labels(
         )
     )
     return Labels(
-        order=str(order),
+        order=str(min(len(holders), 3)),
         truth_status=truth,
-        # A false belief is no longer common ground, whoever saw what it came from: the
-        # paper's "held internally without evidence others know it".
-        knowledge_access="Private" if truth == "False" else _access(holders, sources, everyone),
+        knowledge_access=_access(holders, claim, truth, sources, fold, everyone),
         representation=link.representation,
         content_type=link.content_type,
-        mental_source=_source(holders, sources, present),
+        mental_source=_source(holders, sources, matched=world_link is not None, present=present),
         context=context,
     )
 
 
-def _truth(link: Link, fold: BeliefFold, topics: dict[str, uuid.UUID]) -> tuple[str, bool]:
+def _truth(link: Link, claim: _Claim, holders: list[str], fold: BeliefFold) -> tuple[str, bool]:
     """
     Truth status, by divergence from the reference scope, and whether the belief is outdated.
 
@@ -297,57 +393,61 @@ def _truth(link: Link, fold: BeliefFold, topics: dict[str, uuid.UUID]) -> tuple[
     the cabbage was in the handbag, and now is not. The world's own facts are True by
     definition, since the narration is the ground truth, and outdated in the same sense.
     """
-    holders = _holders(link)
     scope, reference = _scope(holders), _scope(holders[1:])
-    belief_id = _PREDICATES.belief_id("claim", topics[_norm(link.topic)])
-    value = _norm(link.value)
-    history = [
-        state.value
-        for state in fold.store.get_revision_chain(belief_id)
-        if state.scope_id == reference
-    ]
-    known = {s.belief_id: s.value for s in fold.store.query_scope(reference, BeliefFilter())}
-    outdated = belief_id in known and known[belief_id] != value and value in history
+    known = _current(fold, reference, claim)
+    history = _history(fold, reference, claim)
+    outdated = known is not None and known != claim.value and claim.value in history
     if not holders:
         return "True", outdated
-    held = {s.belief_id for s in fold.store.query_scope(scope, BeliefFilter())}
-    if belief_id not in held or belief_id not in known:
+    if known is None or _current(fold, scope, claim) is None:
         return "Unknown", False
     if not link.current:
         # A recollection: accurate if the reference ever held it.
-        return ("True" if value in history else "False"), True
-    disagrees = any(d.belief_id == belief_id for d in divergence(fold.store, scope, reference))
+        return ("True" if claim.value in history else "False"), True
+    if _current(fold, scope, claim) == claim.value:
+        belief_id = _PREDICATES.belief_id("claim", claim.topic)
+        disagrees = any(d.belief_id == belief_id for d in divergence(fold.store, scope, reference))
+    else:
+        disagrees = claim.value != known
     return ("False" if disagrees else "True"), outdated
 
 
-def _access(holders: list[str], sources: list[Event], everyone: set[str]) -> str:
-    if len(holders) >= 2:
+def _access(
+    holders: list[str],
+    claim: _Claim,
+    truth: str,
+    sources: list[Event],
+    fold: BeliefFold,
+    everyone: set[str],
+) -> str:
+    if not holders:
+        perceivers = {_norm(actor) for event in sources for actor in event.perceived_by}
+        if not perceivers or (everyone and everyone <= perceivers):
+            return "Public"
+        return "Shared" if len(perceivers) > 1 else "Private"
+    if len(holders) >= 2 or truth == "False" or not claim.value.startswith("row "):
         return "Private"
-    perceivers = {_norm(actor) for event in sources for actor in event.perceived_by}
-    if not perceivers:
-        return "Private"
-    if everyone and everyone <= perceivers:
+    # Mutually known: every actor (or several) holds the same world fact in their own scope.
+    sharing = {actor for actor in everyone if claim.value in _history(fold, actor, claim)}
+    if everyone and len(everyone) > 1 and sharing >= everyone:
         return "Public"
-    return "Shared" if len(perceivers) > 1 else "Private"
+    return "Shared" if len(sharing) > 1 else "Private"
 
 
-def _source(holders: list[str], sources: list[Event], present: set[str]) -> str:
+def _source(holders: list[str], sources: list[Event], *, matched: bool, present: set[str]) -> str:
     if not holders:
         return "Narration"
-    holder = holders[-1]
-    if len(holders) >= 2:
-        told = any(
-            event.kind == "speech" and holder in _names(event.addressees) for event in sources
-        )
-        return "Testimony" if told else "Inference"
+    holder = holders[0]
     if any(event.kind == "speech" and holder in _names(event.addressees) for event in sources):
         return "Testimony"
+    if len(holders) >= 2:
+        return "Inference"
     seen = [event for event in sources if holder in _names(event.perceived_by)]
-    if seen:
+    if matched and seen:
         if any(event.backstory for event in seen) or (present and holder not in present):
             return "Memory"
         return "Perception"
-    return "Inference" if sources or holders else "Unknown"
+    return "Inference"
 
 
 def _names(names: list[str]) -> set[str]:
