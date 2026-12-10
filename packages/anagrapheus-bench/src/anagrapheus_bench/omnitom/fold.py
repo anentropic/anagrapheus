@@ -29,8 +29,8 @@ the store and the log:
   otherwise, and for a nested or a false belief, Private.
 - **mental source**: Narration for ``world``. A character's belief is Testimony if it is
   the world fact a speech addressed to them states; Perception if they perceived its
-  events and its content is observable (Memory if it is a recollection,
-  they had left by the end, or it is backstory); otherwise Inference.
+  events and its content is observable (Memory if they had left by the end, or it is
+  backstory); otherwise Inference.
 
 Representation and content type are about the proposition's wording and meaning, not
 its structure, and come from the model.
@@ -385,7 +385,6 @@ def _labels(
             sources,
             matched=world_link is not None,
             observable=link.content_type in _OBSERVABLE,
-            recalled=not link.current,
             present=present,
         ),
         context=context,
@@ -452,7 +451,6 @@ def _source(
     *,
     matched: bool,
     observable: bool,
-    recalled: bool,
     present: set[str],
 ) -> str:
     """
@@ -475,7 +473,7 @@ def _source(
     seen = [event for event in sources if holder in _names(event.perceived_by)]
     if seen and observable:
         left = bool(present) and holder not in present
-        if recalled or left or any(event.backstory for event in seen):
+        if left or any(event.backstory for event in seen):
             return "Memory"
         return "Perception"
     return "Inference"
