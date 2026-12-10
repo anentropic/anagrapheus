@@ -281,7 +281,7 @@ async def test_transport_queues_then_answers(tmp_path: Path) -> None:
     assert first.status_code == again.status_code == 425
     assert first.headers["x-should-retry"] == "false"
     assert {k: len(v) for k, v in book.queued().items()} == {
-        ("vendor/cheap-model", "/v1/chat/completions"): 1
+        ("vendor/cheap-model", "/v1/chat/completions", ""): 1
     }
 
     with pytest.raises(ValueError, match="model calls only"):
@@ -432,7 +432,7 @@ async def test_a_driver_resumes_a_batch_left_open(tmp_path: Path) -> None:
     # A first driver submits and stops before the batch finishes.
     with pytest.raises(Exception):  # noqa: B017, PT011 -- the deferral, whatever its type
         await ask_recorded(models(MODEL), tmp_path / "q.db", "q?")
-    for (model, endpoint), requests in book.queued().items():
+    for (model, endpoint, _), requests in book.queued().items():
         for batch, ids in await batches.submit(model, endpoint, requests):
             book.submitted(batch, ids)
     book.close()
@@ -639,3 +639,30 @@ async def test_omnitom_runs_in_batch_mode_then_replays(tmp_path: Path) -> None:
     assert [len(ids) for ids in fake.submitted] == [1]
     assert fake.sync_calls == 0
     assert await replay_omnitom([story], out, models=offline_models) == (1, [])
+
+
+@pytest.mark.anyio
+async def test_a_provider_pin_is_lifted_to_its_own_batch(tmp_path: Path) -> None:
+    fake = FakeOpenRouter()
+    book = BatchBook(tmp_path / "book.db")
+    client = httpx2.AsyncClient(transport=BatchTransport(book))
+    url = "https://openrouter.ai/api/v1/chat/completions"
+    base = {"model": "vendor/cheap-model", "messages": [{"role": "user", "content": "hi"}]}
+    pinned = {**base, "provider": {"order": ["deepinfra/fp8"]}, "service_tier": "flex"}
+    await client.post(url, json=base)
+    await client.post(url, json=pinned)
+    for (model, endpoint, _), requests in book.queued().items():
+        for batch, ids in await batches_for(fake).submit(model, endpoint, requests):
+            book.submitted(batch, ids)
+
+    payloads = [cast("Json", b["payload"]) for b in fake.batches.values()]
+    assert [p.get("provider") for p in payloads] == [
+        None,
+        {"allow_fallbacks": False, "only": ["deepinfra/fp8"]},
+    ]
+    assert list(payloads[1])[:3] == ["endpoint", "model", "provider"]
+    sent = cast("list[Json]", payloads[1]["requests"])[0]["body"]
+    assert "provider" not in sent and "service_tier" not in sent
+
+    with pytest.raises(ValueError, match="routes by"):
+        await client.post(url, json={**base, "provider": {"quantizations": ["fp8"]}})

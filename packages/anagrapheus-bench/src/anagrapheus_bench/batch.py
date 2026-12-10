@@ -142,6 +142,42 @@ class _Queued:
     model: str
     endpoint: str
     body: str
+    #: The batch-level provider pin the request asks for, as canonical JSON, or "".
+    route: str = ""
+
+
+#: The provider routing a batch takes, at batch level only (OpenRouter rejects ``order``,
+#: so an ``order`` is sent as ``only``). Any other routing key cannot be honoured.
+_BATCH_ROUTING: Final = frozenset({"only", "order", "allow_fallbacks"})
+
+#: Body fields a batch takes at batch level or not at all: the provider pin is lifted to
+#: the batch, and a service tier means nothing to a batch.
+_LIFTED: Final = ("provider", "service_tier")
+
+
+def _route(body: Json) -> str:
+    """
+    The batch-level provider pin ``body`` asks for, as canonical JSON ("" for none).
+
+    A pinned request is batched only with requests pinned the same way. Fallbacks are off
+    unless the request turns them on, so a pinned batch stays on its provider.
+    """
+    provider = body.get("provider")
+    if not provider:
+        return ""
+    if not isinstance(provider, dict):
+        raise ValueError(f"unreadable provider routing: {provider!r}")
+    routing = cast("dict[str, Any]", provider)
+    unsupported = set(routing) - _BATCH_ROUTING
+    if unsupported:
+        raise ValueError(
+            f"the Batch API routes by `only` and `allow_fallbacks` alone, not {sorted(unsupported)}"
+        )
+    only = routing.get("only") or routing.get("order")
+    pin: Json = {"allow_fallbacks": bool(routing.get("allow_fallbacks", False))}
+    if only:
+        pin["only"] = list(only)
+    return json.dumps(pin, sort_keys=True)
 
 
 _SCHEMA: Final = """
@@ -215,15 +251,16 @@ class BatchBook:
         )
         return cursor.rowcount == 1
 
-    def queued(self) -> dict[tuple[str, str], list[_Queued]]:
-        """The queued requests, by model and endpoint, oldest first."""
-        groups: dict[tuple[str, str], list[_Queued]] = {}
+    def queued(self) -> dict[tuple[str, str, str], list[_Queued]]:
+        """The queued requests, by model, endpoint and provider pin, oldest first."""
+        groups: dict[tuple[str, str, str], list[_Queued]] = {}
         for custom_id, model, endpoint, body in self._db.execute(
             "SELECT custom_id, model, endpoint, body FROM requests"
             " WHERE state = 'queued' ORDER BY queued_at, custom_id"
         ):
-            groups.setdefault((model, endpoint), []).append(
-                _Queued(custom_id, model, endpoint, body)
+            route = _route(cast("Json", json.loads(body)))
+            groups.setdefault((model, endpoint, route), []).append(
+                _Queued(custom_id, model, endpoint, body, route)
             )
         return groups
 
@@ -380,6 +417,7 @@ class BatchTransport(httpx2.AsyncBaseTransport):
         if body.get("stream"):
             raise ValueError("the Batch API does not stream; run without streaming")
         custom_id = request_id(body)
+        _route(body)  # refuse routing a batch cannot honour before queueing anything
         answer = self._book.answer(custom_id)
         if answer is not None:
             # An error answer must not be retried by the SDK: retrying would get the same.
@@ -552,15 +590,14 @@ class OpenRouterBatches:
         self, model: str, endpoint: str, chunk: Sequence[_Queued]
     ) -> _BatchObject | None:
         # OpenRouter reads the body as a stream and needs every field before `requests`.
-        payload = {
-            "endpoint": endpoint,
-            "model": model,
-            "completion_window": "24h",
-            "requests": [
-                {"custom_id": request.custom_id, "body": json.loads(request.body)}
-                for request in chunk
-            ],
-        }
+        payload: Json = {"endpoint": endpoint, "model": model}
+        if chunk[0].route:
+            payload["provider"] = json.loads(chunk[0].route)
+        payload["completion_window"] = "24h"
+        payload["requests"] = [
+            {"custom_id": request.custom_id, "body": _batched_body(request.body)}
+            for request in chunk
+        ]
         while True:
             response = await self._client.post(
                 f"{self._base}/batches", json=payload, headers=self._headers
@@ -622,6 +659,12 @@ class OpenRouterBatches:
                 continue
             _raise_for(response, what)
             return response
+
+
+def _batched_body(body: str) -> Json:
+    """A request's body as a batch takes it: the fields lifted to batch level removed."""
+    parsed = cast("Json", json.loads(body))
+    return {key: value for key, value in parsed.items() if key not in _LIFTED}
 
 
 def _raise_for(response: httpx2.Response, what: str) -> None:
@@ -743,7 +786,7 @@ async def drive[U: Hashable, T](
         queued = book.queued()
         if not queued and not book.open_batches():
             raise RuntimeError("units were deferred but nothing is queued or open")
-        for (model, endpoint), requests in queued.items():
+        for (model, endpoint, _), requests in queued.items():
             for batch, custom_ids in await batches.submit(model, endpoint, requests):
                 book.submitted(batch, custom_ids)
         await settle_open(book, batches, poll_seconds=poll_seconds)
