@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import shutil
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
@@ -44,6 +45,7 @@ __all__ = [
     "StoryResult",
     "record_story",
     "replay_run",
+    "rescore_run",
     "run",
     "select",
 ]
@@ -260,6 +262,36 @@ async def replay_run(
         if again != recorded:
             differ.append(recorded.story_id)
     return len(results), differ
+
+
+async def rescore_run(
+    stories: Sequence[Story], src: Path, dest: Path, *, models: ModelFactory = infer_model
+) -> list[StoryResult]:
+    """
+    Label ``src``'s stories again from their logs into ``dest``, reaching no model.
+
+    Every model call is answered from its pin, so only the code after the calls runs
+    afresh: for arm B, the derivation through the belief store. A change to it is scored
+    this way at no cost. ``dest`` gets ``src``'s config and logs and the new results.
+    """
+    os.environ.setdefault("OPENROUTER_API_KEY", "unused-in-replay")
+    config = load_config(src)
+    (dest / "logs").mkdir(parents=True, exist_ok=True)
+    (dest / "results").mkdir(parents=True, exist_ok=True)
+    (dest / "config.json").write_text(config.model_dump_json(indent=1))
+    by_id = {s.story_id: s for s in stories}
+    rescored: list[StoryResult] = []
+    for recorded in load_results(src):
+        log = _log_path(src, recorded.story_id)
+        shutil.copy2(log, _log_path(dest, recorded.story_id))
+        store = SQLiteEventStore(log)
+        events = list(store.read())
+        store.close()
+        pins = ReplayPins.from_events(events, omnitom_types(), on_miss="strict")
+        result = await label_story(by_id[recorded.story_id], config, pins, models)
+        _result_path(dest, recorded.story_id).write_text(result.model_dump_json(indent=1))
+        rescored.append(result)
+    return rescored
 
 
 def load_config(out: Path) -> OmniConfig:

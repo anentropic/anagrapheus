@@ -27,10 +27,10 @@ the store and the log:
   one Private). A character's belief is Public or Shared only if it is a world fact that
   every one of them, or several, also hold in their own scopes (mutually known);
   otherwise, and for a nested or a false belief, Private.
-- **mental source**: Narration for ``world``. A character's belief is Testimony if a source
-  is speech addressed to them; Perception if it is a world fact whose events they
-  perceived (Memory if they had left by the end, or it is backstory); otherwise
-  Inference.
+- **mental source**: Narration for ``world``. A character's belief is Testimony if it is
+  the world fact a speech addressed to them states; Perception if they perceived its
+  events and its content is observable (Memory if it is a recollection,
+  they had left by the end, or it is backstory); otherwise Inference.
 
 Representation and content type are about the proposition's wording and meaning, not
 its structure, and come from the model.
@@ -380,7 +380,14 @@ def _labels(
         knowledge_access=_access(holders, claim, truth, sources, fold, everyone),
         representation=link.representation,
         content_type=link.content_type,
-        mental_source=_source(holders, sources, matched=world_link is not None, present=present),
+        mental_source=_source(
+            holders,
+            sources,
+            matched=world_link is not None,
+            observable=link.content_type in _OBSERVABLE,
+            recalled=not link.current,
+            present=present,
+        ),
         context=context,
     )
 
@@ -434,17 +441,41 @@ def _access(
     return "Shared" if len(sharing) > 1 else "Private"
 
 
-def _source(holders: list[str], sources: list[Event], *, matched: bool, present: set[str]) -> str:
+#: Content a holder can see happen, as against a mind's contents (desires, beliefs,
+#: traits, emotions), which are inferred (the paper's Perception vs Inference).
+_OBSERVABLE: Final = frozenset({"Action/Event", "Location", "Contents/Physical State"})
+
+
+def _source(
+    holders: list[str],
+    sources: list[Event],
+    *,
+    matched: bool,
+    observable: bool,
+    recalled: bool,
+    present: set[str],
+) -> str:
+    """
+    How the holder came by the belief, from their relation to its source events.
+
+    Testimony needs the belief to *be* what was said (a matched world fact); a conclusion
+    drawn from what was said is Inference. Perception needs the holder to have seen it
+    and its content to be observable: a desire or a belief is inferred even when the
+    narration states it. A recollection, or what a holder saw before leaving, or
+    backstory, is Memory.
+    """
     if not holders:
         return "Narration"
     holder = holders[0]
-    if any(event.kind == "speech" and holder in _names(event.addressees) for event in sources):
-        return "Testimony"
+    told = any(event.kind == "speech" and holder in _names(event.addressees) for event in sources)
     if len(holders) >= 2:
-        return "Inference"
+        return "Testimony" if told and matched else "Inference"
+    if told and matched:
+        return "Testimony"
     seen = [event for event in sources if holder in _names(event.perceived_by)]
-    if matched and seen:
-        if any(event.backstory for event in seen) or (present and holder not in present):
+    if seen and observable:
+        left = bool(present) and holder not in present
+        if recalled or left or any(event.backstory for event in seen):
             return "Memory"
         return "Perception"
     return "Inference"

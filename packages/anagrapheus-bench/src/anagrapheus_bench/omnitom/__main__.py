@@ -6,6 +6,8 @@ r"""
         --model openrouter:openai/gpt-6-luna --split dev --per-category 4 --batch
     python -m anagrapheus_bench.omnitom report bench-runs/omnitom-pilot-*
     python -m anagrapheus_bench.omnitom replay bench-runs/omnitom-pilot-b-luna
+    python -m anagrapheus_bench.omnitom rescore bench-runs/omnitom-dev-B-flash \\
+        bench-runs/omnitom-dev-B-flash-r2
 """
 
 from __future__ import annotations
@@ -21,7 +23,14 @@ from typing import cast
 
 from anagrapheus_bench.batch import BatchAPIError
 from anagrapheus_bench.omnitom.data import DIMENSIONS, download, load
-from anagrapheus_bench.omnitom.run import OmniConfig, load_config, load_results, replay_run, run
+from anagrapheus_bench.omnitom.run import (
+    OmniConfig,
+    load_config,
+    load_results,
+    replay_run,
+    rescore_run,
+    run,
+)
 from anagrapheus_bench.omnitom.score import summarize
 from anagrapheus_bench.prices import fetch_route_prices
 
@@ -52,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if command == "report":
         _report([Path(p) for p in cast("list[str]", args.outs)])
+        return 0
+    if command == "rescore":
+        dest = Path(cast("str", args.dest))
+        asyncio.run(rescore_run(stories, Path(cast("str", args.src)), dest))
+        _report([Path(cast("str", args.src)), dest])
         return 0
     out = Path(cast("str", args.out))
     count, differ = asyncio.run(replay_run(stories, out))
@@ -111,6 +125,9 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("--concurrency", type=int, default=8)
     s = commands.add_parser("report", help="the story-macro table for runs")
     s.add_argument("outs", nargs="+")
+    e = commands.add_parser("rescore", help="label a run again from its logs, into a new run")
+    e.add_argument("src")
+    e.add_argument("dest")
     y = commands.add_parser("replay", help="re-run a run offline from its logs and compare")
     y.add_argument("out")
     return parser
