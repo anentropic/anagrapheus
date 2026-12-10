@@ -49,7 +49,7 @@ __all__ = [
 
 _log = logging.getLogger("anagrapheus_bench.omnitom")
 
-type Split = Literal["dev", "test"]
+type Split = Literal["dev", "test", "all"]
 type ModelFactory = Callable[[str], Model]
 
 _ARMS: dict[Arm, Callable[..., Awaitable[list[Labels | None]]]] = {
@@ -98,7 +98,9 @@ class StoryResult(BaseModel, frozen=True):
 def select(stories: Sequence[Story], config: OmniConfig) -> list[Story]:
     """The stories ``config`` runs on: its split, cut to ``per_category`` if set."""
     dev, test = split(list(stories), dev_per_category=config.dev_per_category, seed=config.seed)
-    chosen = dev if config.split == "dev" else test
+    chosen = {"dev": dev, "test": test, "all": sorted(stories, key=lambda s: s.story_id)}[
+        config.split
+    ]
     if config.per_category is None:
         return chosen
     dev_cut, _ = split(chosen, dev_per_category=config.per_category, seed=config.seed + ":cut")

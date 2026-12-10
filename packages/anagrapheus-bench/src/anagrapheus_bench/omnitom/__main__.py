@@ -23,7 +23,7 @@ from anagrapheus_bench.batch import BatchAPIError
 from anagrapheus_bench.omnitom.data import DIMENSIONS, download, load
 from anagrapheus_bench.omnitom.run import OmniConfig, load_config, load_results, replay_run, run
 from anagrapheus_bench.omnitom.score import summarize
-from anagrapheus_bench.prices import fetch_prices
+from anagrapheus_bench.prices import fetch_route_prices
 
 _DATA = Path("bench-data/omnitom")
 
@@ -72,7 +72,7 @@ def _config(args: argparse.Namespace, out: Path) -> OmniConfig:
         split=args.split,
         per_category=args.per_category,
         settings=settings,
-        prices=fetch_prices([model], batch=batch),
+        prices=fetch_route_prices([model], batch=batch, settings=settings),
         batch=batch,
     )
     out.mkdir(parents=True, exist_ok=True)
@@ -104,7 +104,7 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("out")
     r.add_argument("--arm", choices=["A", "B", "C"], required=True)
     r.add_argument("--model", required=True, help="e.g. openrouter:openai/gpt-6-luna")
-    r.add_argument("--split", choices=["dev", "test"], default="dev")
+    r.add_argument("--split", choices=["dev", "test", "all"], default="dev")
     r.add_argument("--per-category", type=int, help="only this many stories per category")
     r.add_argument("--settings", help="model settings as JSON, e.g. '{\"max_tokens\": 8000}'")
     r.add_argument("--batch", action="store_true", help="through OpenRouter's Batch API")
