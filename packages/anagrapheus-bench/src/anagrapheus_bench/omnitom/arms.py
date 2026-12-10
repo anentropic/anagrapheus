@@ -9,11 +9,12 @@ from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 
 from anagrapheus_bench.omnitom.data import Labels
-from anagrapheus_bench.omnitom.fold import Links, Reading, derive
+from anagrapheus_bench.omnitom.fold import HybridLinks, Links, Reading, derive, derive_hybrid
 from anagrapheus_bench.omnitom.prompts import (
     EVENTS_INSTRUCTIONS,
     LINK_INSTRUCTIONS,
     events_input,
+    hybrid_link_instructions,
     label_from_events_instructions,
     link_input,
 )
@@ -26,9 +27,9 @@ if TYPE_CHECKING:
 
     from anagrapheus_bench.omnitom.data import Story
 
-__all__ = ["Arm", "label_a", "label_b", "label_c", "parse_table"]
+__all__ = ["Arm", "label_a", "label_b", "label_c", "label_h", "parse_table"]
 
-type Arm = Literal["A", "B", "C"]
+type Arm = Literal["A", "B", "C", "H"]
 
 
 # --- Arm A: the paper's prompt, a pipe table back -------------------------------------
@@ -97,6 +98,23 @@ async def label_b(
     prompt = link_input(story, reading.model_dump_json(indent=1))
     links = (await agent.run(prompt, usage=usage)).output
     return list(derive(story, reading, links))
+
+
+async def label_h(
+    story: Story, model: Model, usage: RunUsage, settings: ModelSettings | None = None
+) -> list[Labels | None]:
+    """Read, link and judge; the store decides where it has structure (see :mod:`.fold`)."""
+    reading = await _read(story, model, usage, settings)
+    agent = Agent(
+        model,
+        instructions=hybrid_link_instructions(),
+        output_type=HybridLinks,
+        model_settings=settings,
+    )
+    prompt = link_input(story, reading.model_dump_json(indent=1))
+    links = (await agent.run(prompt, usage=usage)).output
+    labels, _ = derive_hybrid(story, reading, links)
+    return list(labels)
 
 
 class _Labelled(BaseModel, frozen=True):

@@ -74,9 +74,12 @@ __all__ = [
     "Event",
     "Happened",
     "Link",
+    "HybridLink",
+    "HybridLinks",
     "Links",
     "Reading",
     "derive",
+    "derive_hybrid",
     "omnitom_types",
 ]
 
@@ -140,6 +143,23 @@ class Links(BaseModel, frozen=True):
     """Every belief of a story, linked (the second call, arm B)."""
 
     beliefs: list[Link]
+
+
+class HybridLink(Link, frozen=True):
+    """A :class:`Link` with the model's own judgement on four labels (arm H)."""
+
+    truth_status: Literal["True", "False", "Unknown"]
+    knowledge_access: Literal["Private", "Shared", "Public"]
+    mental_source: Literal[
+        "Narration", "Perception", "Memory", "Testimony", "Inference", "Imagination", "Unknown"
+    ]
+    context: Literal["Deceptive", "Temporal", "Counterfactual", "Neutral"]
+
+
+class HybridLinks(BaseModel, frozen=True):
+    """Every belief of a story, linked and judged (the second call, arm H)."""
+
+    beliefs: list[HybridLink]
 
 
 # --- The log ---------------------------------------------------------------------------
@@ -317,6 +337,70 @@ def derive(story: Story, reading: Reading, links: Links) -> list[Labels]:
         return labels
     finally:
         store.close()
+
+
+def derive_hybrid(
+    story: Story, reading: Reading, links: HybridLinks
+) -> tuple[list[Labels], list[dict[str, str]]]:
+    """
+    Arm H: the store's label where it has explicit structure, the model's elsewhere.
+
+    The cut-over is fixed, from the development split's comparison of arms B and C on
+    both pilot models, and returned per belief as ``deciders`` (label to ``"store"`` or
+    ``"model"``) so results can be split by who decided:
+
+    - **order**: the store, always (the holder chain's depth).
+    - **truth status**: the store for world facts and for beliefs linked to a world row
+      (divergence from the reference scope); the model for the rest, whose truth rests
+      on what the narration entails beyond its explicit facts.
+    - **knowledge access**: the store for characters' beliefs (mutual knowledge across
+      scopes); the model for world facts, where the store depends on the model's own
+      witness lists.
+    - **mental source, context, representation, content type**: the model. The store's
+      mental-source and Temporal rules lost to the model even where they had a basis.
+    """
+    plain = Links(beliefs=[Link.model_validate(link.model_dump()) for link in links.beliefs])
+    stored = derive(story, reading, plain)
+    linked = {link.index: link for link in links.beliefs}
+    world_rows = {i for i, b in enumerate(story.beliefs) if _norm(b.actor) == WORLD}
+    labels: list[Labels] = []
+    deciders: list[dict[str, str]] = []
+    for index, store_labels in enumerate(stored):
+        link = linked.get(index)
+        if link is None:
+            labels.append(store_labels)
+            deciders.append(dict.fromkeys(_DIMENSIONS, "fallback"))
+            continue
+        world = index in world_rows
+        anchored = world or (link.world_row is not None and link.world_row in world_rows)
+        model = {
+            "truth_status": link.truth_status,
+            "knowledge_access": link.knowledge_access,
+            "mental_source": link.mental_source,
+            "context": link.context,
+            "representation": link.representation,
+            "content_type": link.content_type,
+        }
+        by_store = {"order"}
+        if anchored:
+            by_store.add("truth_status")
+        if not world:
+            by_store.add("knowledge_access")
+        merged = {d: store_labels.get(d) if d in by_store else model[d] for d in _DIMENSIONS}
+        labels.append(Labels.model_validate(merged))
+        deciders.append({d: "store" if d in by_store else "model" for d in _DIMENSIONS})
+    return labels, deciders
+
+
+_DIMENSIONS: Final = (
+    "order",
+    "truth_status",
+    "knowledge_access",
+    "representation",
+    "content_type",
+    "mental_source",
+    "context",
+)
 
 
 def _norm(name: str) -> str:

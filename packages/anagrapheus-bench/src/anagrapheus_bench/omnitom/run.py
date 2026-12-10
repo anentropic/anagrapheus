@@ -25,7 +25,7 @@ from pydantic_ai.usage import RunUsage
 from anagrapheus.provider import PinnedModel
 from anagrapheus.timeline import PinLedger, ReplayPins, SQLiteEventStore
 from anagrapheus_bench.batch import BatchBook, OpenRouterBatches, batch_models, drive
-from anagrapheus_bench.omnitom.arms import Arm, label_a, label_b, label_c
+from anagrapheus_bench.omnitom.arms import Arm, label_a, label_b, label_c, label_h
 from anagrapheus_bench.omnitom.data import Labels, Story, split
 from anagrapheus_bench.omnitom.fold import omnitom_types
 from anagrapheus_bench.omnitom.score import StoryScore, score_story
@@ -63,6 +63,7 @@ _ARMS: dict[Arm, Callable[..., Awaitable[list[Labels | None]]]] = {
     "A": label_a,
     "B": label_b,
     "C": label_c,
+    "H": label_h,
 }
 
 

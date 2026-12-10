@@ -116,7 +116,7 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("prepare", help="download the release")
     r = commands.add_parser("run", help="label a split's stories with one arm")
     r.add_argument("out")
-    r.add_argument("--arm", choices=["A", "B", "C"], required=True)
+    r.add_argument("--arm", choices=["A", "B", "C", "H"], required=True)
     r.add_argument("--model", required=True, help="e.g. openrouter:openai/gpt-6-luna")
     r.add_argument("--split", choices=["dev", "test", "all"], default="dev")
     r.add_argument("--per-category", type=int, help="only this many stories per category")

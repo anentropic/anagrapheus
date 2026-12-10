@@ -21,6 +21,7 @@ __all__ = [
     "EVENTS_INSTRUCTIONS",
     "LINK_INSTRUCTIONS",
     "events_input",
+    "hybrid_link_instructions",
     "label_from_events_instructions",
     "link_input",
 ]
@@ -94,6 +95,25 @@ holds or an object's condition; Epistemic for beliefs about beliefs, knowledge, 
 or awareness; Action/Event for happenings; Desire/Intention for plans or goals.
 - frame: "deceptive" if the belief is shaped by lying, omission, or misdirection, \
 "counterfactual" if it sits in a hypothetical or pretense frame, otherwise "none"."""
+
+
+def hybrid_link_instructions() -> str:
+    """
+    Arm H's second step: arm B's linking, plus the model's own judgement on four labels.
+
+    The four definitions are the authors' own (:data:`.upstream.PROMPT`, its sections 2,
+    3, 6 and 7), copied out unchanged, so the model's judgement in arm H is asked for in
+    the words arm A and arm C use.
+    """
+    sections = [
+        PROMPT[PROMPT.index("2. Determine") : PROMPT.index("4. Determine")],
+        PROMPT[PROMPT.index("6. Determine") :],
+    ]
+    return (
+        LINK_INSTRUCTIONS + "\n\nAlso give, for every belief, your own judgement of four labels: "
+        "truth_status, knowledge_access, mental_source and context, defined as follows.\n\n"
+        + "\n".join(section.strip() for section in sections)
+    )
 
 
 def label_from_events_instructions() -> str:

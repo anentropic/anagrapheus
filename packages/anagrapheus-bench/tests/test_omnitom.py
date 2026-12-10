@@ -16,7 +16,16 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from anagrapheus_bench.omnitom.arms import parse_table
 from anagrapheus_bench.omnitom.data import DIMENSIONS, GoldBelief, Labels, Story, split
-from anagrapheus_bench.omnitom.fold import Event, Link, Links, Reading, derive
+from anagrapheus_bench.omnitom.fold import (
+    Event,
+    HybridLink,
+    HybridLinks,
+    Link,
+    Links,
+    Reading,
+    derive,
+    derive_hybrid,
+)
 from anagrapheus_bench.omnitom.run import OmniConfig, load_results, replay_run, run
 from anagrapheus_bench.omnitom.score import score_story, summarize
 
@@ -219,6 +228,17 @@ def scripted(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         )
     if "read a short story into the events" in instructions:
         return _output(info, READING.model_dump())
+    if "your own judgement of four labels" in instructions:
+        judged = [
+            {
+                **link.model_dump(),
+                **STORY.beliefs[link.index].labels.model_dump(
+                    include={"truth_status", "knowledge_access", "mental_source", "context"}
+                ),
+            }
+            for link in LINKS.beliefs
+        ]
+        return _output(info, {"beliefs": judged})
     if "Do not judge whether beliefs are true" in instructions:
         return _output(info, LINKS.model_dump())
     return _output(
@@ -236,7 +256,7 @@ def config(arm: str) -> OmniConfig:
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("arm", ["A", "B", "C"])
+@pytest.mark.parametrize("arm", ["A", "B", "C", "H"])
 async def test_each_arm_records_scores_and_replays(arm: str, tmp_path: Path) -> None:
     out = tmp_path / arm
     cfg = config(arm)
@@ -302,3 +322,57 @@ def test_bad_row_links_are_ignored_not_fatal() -> None:
     assert derived[3].truth_status == "Unknown"
     assert derived[6].truth_status == "Unknown"
     assert derived[4].truth_status in ("True", "False")
+
+
+def test_the_hybrid_takes_structure_from_the_store_and_the_rest_from_the_model() -> None:
+    # The model's own labels here are all wrong, so every model-decided label shows.
+    wrong = {
+        "truth_status": "Unknown",
+        "knowledge_access": "Shared",
+        "mental_source": "Imagination",
+        "context": "Counterfactual",
+    }
+    links = HybridLinks(
+        beliefs=[
+            HybridLink.model_validate({**link.model_dump(), **wrong}) for link in LINKS.beliefs
+        ]
+    )
+    labels, deciders = derive_hybrid(STORY, READING, links)
+    store = derive(STORY, READING, LINKS)
+    for i in range(len(STORY.beliefs)):
+        assert labels[i].order == store[i].order
+        assert labels[i].mental_source == "Imagination"
+        assert labels[i].context == "Counterfactual"
+    # World facts: truth from the store, access from the model.
+    assert (labels[0].truth_status, labels[0].knowledge_access) == ("True", "Shared")
+    assert deciders[0]["knowledge_access"] == "model"
+    # A linked character belief: both from the store.
+    assert (labels[5].truth_status, labels[5].knowledge_access) == ("False", "Private")
+    assert deciders[5] == {
+        "order": "store",
+        "truth_status": "store",
+        "knowledge_access": "store",
+        "representation": "model",
+        "content_type": "model",
+        "mental_source": "model",
+        "context": "model",
+    }
+
+
+def test_an_unlinked_belief_takes_the_models_truth() -> None:
+    unlinked = [
+        HybridLink.model_validate(
+            {
+                **link.model_dump(),
+                "world_row": None if link.index == 4 else link.world_row,
+                "truth_status": "True",
+                "knowledge_access": "Public",
+                "mental_source": "Perception",
+                "context": "Neutral",
+            }
+        )
+        for link in LINKS.beliefs
+    ]
+    labels, deciders = derive_hybrid(STORY, READING, HybridLinks(beliefs=unlinked))
+    assert labels[4].truth_status == "True" and deciders[4]["truth_status"] == "model"
+    assert deciders[4]["knowledge_access"] == "store"
