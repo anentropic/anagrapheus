@@ -252,3 +252,36 @@ async def test_each_arm_records_scores_and_replays(arm: str, tmp_path: Path) -> 
     assert await run(cfg, [STORY], out, models=models) == []
     assert load_results(out) == results
     assert await replay_run([STORY], out, models=models) == (1, [])
+
+
+def test_a_reworded_belief_is_unpaired_as_in_the_authors_scoring() -> None:
+    rows = [(b.actor, b.belief, b.labels) for b in STORY.beliefs]
+    rows[1] = (rows[1][0], "Bob walks out of the room", rows[1][2])
+    parsed = parse_table(table(rows), STORY)
+    assert parsed[1] is None
+    assert parsed[0] == STORY.beliefs[0].labels
+
+
+@pytest.mark.anyio
+async def test_a_rate_limited_story_is_tried_again(tmp_path: Path) -> None:
+    from pydantic_ai.exceptions import ModelHTTPError
+
+    attempts = {"n": 0}
+
+    def limited(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise ModelHTTPError(status_code=429, model_name="limited", body="slow down")
+        return scripted(messages, info)
+
+    out = tmp_path / "A"
+    cfg = config("A")
+    out.mkdir()
+    (out / "config.json").write_text(cfg.model_dump_json())
+    results = await run(
+        cfg, [STORY], out, models=lambda name: FunctionModel(limited), retry_seconds=0
+    )
+    assert [r.story_id for r in results] == [7]
+    assert attempts["n"] == 2
+    # Replayed under the same model, whose name is part of every pin key.
+    assert await replay_run([STORY], out, models=lambda name: FunctionModel(limited)) == (1, [])

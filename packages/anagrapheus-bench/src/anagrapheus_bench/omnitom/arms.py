@@ -2,30 +2,29 @@
 
 from __future__ import annotations
 
-import re
-from typing import TYPE_CHECKING, Literal
+from collections import Counter
+from typing import TYPE_CHECKING, Final, Literal
 
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 
-from anagrapheus_bench.omnitom.data import DIMENSIONS, VALUES, Labels
+from anagrapheus_bench.omnitom.data import Labels
 from anagrapheus_bench.omnitom.fold import Links, Reading, derive
 from anagrapheus_bench.omnitom.prompts import (
     EVENTS_INSTRUCTIONS,
     LINK_INSTRUCTIONS,
-    STAGE2_L3,
     events_input,
     label_from_events_instructions,
     link_input,
-    stage2_input,
 )
+from anagrapheus_bench.omnitom.upstream import label_messages, parse_label_rows, row_key
 
 if TYPE_CHECKING:
     from pydantic_ai.models import Model
     from pydantic_ai.settings import ModelSettings
     from pydantic_ai.usage import RunUsage
 
-    from anagrapheus_bench.omnitom.data import Dimension, Story
+    from anagrapheus_bench.omnitom.data import Story
 
 __all__ = ["Arm", "label_a", "label_b", "label_c", "parse_table"]
 
@@ -38,59 +37,43 @@ type Arm = Literal["A", "B", "C"]
 async def label_a(
     story: Story, model: Model, usage: RunUsage, settings: ModelSettings | None = None
 ) -> list[Labels | None]:
-    """The paper's zero-shot Level 3 prompt; a belief its table leaves out is ``None``."""
-    agent = Agent(model, instructions=STAGE2_L3, model_settings=settings)
-    reply = (await agent.run(stage2_input(story), usage=usage)).output
+    """
+    The authors' zero-shot labelling call (:mod:`.upstream`), paired with gold as theirs is.
+
+    A belief whose row is missing, or whose actor or belief text the model changed, is
+    ``None``, and scores as wrong on every dimension, as it does in their metrics.
+    """
+    system, user = label_messages(story)
+    agent = Agent(model, instructions=system, model_settings=settings)
+    reply = (await agent.run(user, usage=usage)).output
     return parse_table(reply, story)
 
 
+#: Their column names, as :class:`Labels` spells them.
+_FIELDS: Final = {
+    "order": "order",
+    "truth-status": "truth_status",
+    "knowledge-access": "knowledge_access",
+    "representation": "representation",
+    "content_type": "content_type",
+    "mental-source": "mental_source",
+    "context": "context",
+}
+
+
 def parse_table(reply: str, story: Story) -> list[Labels | None]:
-    """
-    The labels in a pipe table, one per belief of ``story``.
-
-    Rows are matched to beliefs by their belief text where it is unambiguous, and by
-    position when the table has exactly one row per belief. A row whose labels fall
-    outside a dimension's closed set keeps the value as given, so it scores as wrong
-    rather than vanishing.
-    """
-    rows: list[list[str]] = []
-    for line in reply.splitlines():
-        if "|" not in line:
-            continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) < 2 + len(DIMENSIONS):
-            continue
-        if cells[0].lower() == "actor" or set("".join(cells)) <= set("-: "):
-            continue
-        rows.append(cells)
-    labelled = [_labels(row[-len(DIMENSIONS) :]) for row in rows]
-    if len(rows) == len(story.beliefs):
-        return list(labelled)
-    by_text: dict[str, Labels] = {}
-    for row, labels in zip(rows, labelled, strict=True):
-        by_text.setdefault(_key(row[0], " | ".join(row[1 : -len(DIMENSIONS)])), labels)
-    return [by_text.get(_key(b.actor, b.belief)) for b in story.beliefs]
-
-
-def _key(actor: str, belief: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", f"{actor} {belief}".lower()).strip()
-
-
-def _labels(cells: list[str]) -> Labels:
-    values = {
-        dimension: _canonical(dimension, cell)
-        for dimension, cell in zip(DIMENSIONS, cells, strict=True)
-    }
-    return Labels.model_validate(values)
-
-
-def _canonical(dimension: Dimension, given: str) -> str:
-    """``given`` as the closed set spells it, ignoring case, spacing and markdown."""
-    loose = re.sub(r"[\s*`]+", "", given).lower()
-    for value in VALUES[dimension]:
-        if re.sub(r"\s+", "", value).lower() == loose:
-            return value
-    return given
+    """The labels in ``reply`` for each of ``story``'s beliefs, paired as theirs are."""
+    predicted = dict(parse_label_rows(reply))
+    seen: Counter[tuple[str, str]] = Counter()
+    labels: list[Labels | None] = []
+    for belief in story.beliefs:
+        base = row_key(belief.actor, belief.belief)
+        row = predicted.get((base[0], base[1], seen[base]))
+        seen[base] += 1
+        labels.append(
+            None if row is None else Labels.model_validate({_FIELDS[k]: v for k, v in row.items()})
+        )
+    return labels
 
 
 # --- Arms B and C: read the story into events first -----------------------------------

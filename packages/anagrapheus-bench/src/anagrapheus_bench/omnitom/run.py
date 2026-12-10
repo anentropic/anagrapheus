@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.models import infer_model
 from pydantic_ai.usage import RunUsage
 
@@ -48,6 +49,10 @@ __all__ = [
 ]
 
 _log = logging.getLogger("anagrapheus_bench.omnitom")
+
+#: How many times a live story is tried, and the provider answers worth trying again.
+_ATTEMPTS = 6
+_TRANSIENT = frozenset({408, 425, 429, 500, 502, 503, 504, 529})
 
 type Split = Literal["dev", "test", "all"]
 type ModelFactory = Callable[[str], Model]
@@ -158,8 +163,15 @@ async def run(
     models: ModelFactory = infer_model,
     batches: OpenRouterBatches | None = None,
     poll_seconds: float = 60.0,
+    retry_seconds: float = 20.0,
 ) -> list[StoryResult]:
-    """Label every selected story without a result; return the new results."""
+    """
+    Label every selected story without a result; return the new results.
+
+    Live, a story the provider refuses for the moment (rate limit, overload, a server
+    error) is tried again, ``retry_seconds`` times its attempt number later, up to
+    :data:`_ATTEMPTS` times. Every pin of a failed attempt is discarded with its log.
+    """
     (out / "logs").mkdir(parents=True, exist_ok=True)
     (out / "results").mkdir(parents=True, exist_ok=True)
     chosen = select(stories, config)
@@ -206,10 +218,25 @@ async def run(
 
     async def live(story_id: int) -> None:
         async with gate:
-            try:
-                await one(story_id, models)
-            except Exception as error:  # noqa: BLE001 -- a provider can fail any way
-                _log.error("story %d failed: %r", story_id, error)
+            for attempt in range(1, _ATTEMPTS + 1):
+                try:
+                    await one(story_id, models)
+                    return
+                except ModelHTTPError as error:
+                    if error.status_code not in _TRANSIENT or attempt == _ATTEMPTS:
+                        _log.error("story %d failed: %r", story_id, error)
+                        return
+                    wait = retry_seconds * attempt
+                    _log.info(
+                        "story %d: %d from the provider; retrying in %.0fs",
+                        story_id,
+                        error.status_code,
+                        wait,
+                    )
+                    await asyncio.sleep(wait)
+                except Exception as error:  # noqa: BLE001 -- a provider can fail any way
+                    _log.error("story %d failed: %r", story_id, error)
+                    return
 
     await asyncio.gather(*(live(story_id) for story_id in todo))
     return done

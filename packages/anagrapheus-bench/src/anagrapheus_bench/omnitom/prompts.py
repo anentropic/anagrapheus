@@ -1,11 +1,7 @@
 """
 The prompts: arm A's is the paper's; the event reading and the two second steps are ours.
 
-**Arm A** is the paper's Stage 2 zero-shot Level 3 prompt (appendix D.3), word for word
-with the PDF's line breaks joined and its page number dropped. The paper does not
-publish how the narrative and the table are put after it, so :func:`stage2_input` is
-our choice, logged as a deviation: the narrative, then the table in the release's own
-pipe format, one row per belief in the release's order.
+**Arm A** uses the authors' own prompt and message, vendored in :mod:`.upstream`.
 
 **The event reading** is shared by arms B and C, so the two differ only in what follows
 it. It asks for events and who perceived them, which is what the paper's own analysis
@@ -16,81 +12,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
+from anagrapheus_bench.omnitom.upstream import PROMPT
+
 if TYPE_CHECKING:
     from anagrapheus_bench.omnitom.data import Story
 
 __all__ = [
     "EVENTS_INSTRUCTIONS",
     "LINK_INSTRUCTIONS",
-    "STAGE2_L3",
     "events_input",
     "label_from_events_instructions",
     "link_input",
-    "stage2_input",
 ]
-
-STAGE2_L3: Final = (
-    "You are a Theory of Mind expert whose task is to label a table of actor beliefs, given a "
-    "narrative, by assigning a label from each of the following closed sets—Order (0/1/2/3), "
-    "Truth-Status (True/False/Unknown), Knowledge-Access (Private/Shared/Public), "
-    "Representation (Explicit/Implicit), Content Type (Location, Contents/Physical State, "
-    "Identity/Relation, Epistemic, Desire/Intention, Emotion, Trait/Value, Action/Event), "
-    "Mental-Source (Narration, Perception, Memory, Testimony, Inference, Imagination, "
-    "Unknown), and Context (Deceptive, Temporal, Counterfactual, Neutral)—and outputting only "
-    "a table with columns Actor and Belief, followed by one column for each labeling set. In "
-    "this context, a belief is a minimal proposition expressing what an actor takes to be "
-    "true about the world or about another actor’s mental state. Label each belief in the "
-    "provided table by assigning values for the following dimensions, using the narrative as "
-    "evidence:\n"
-    "1. Determine the Order of the belief, which captures the depth of belief reasoning:\n"
-    "- Order 0: Narrator- or world-level facts that anchor the story’s ground truth and are "
-    "not held by any actor.\n"
-    "- Order 1: First-order beliefs (A believes p).\n"
-    "- Order 2: Second-order beliefs (A believes B believes p).\n"
-    "- Order 3: Higher-order recursive beliefs (A believes B believes C believes p).\n"
-    "2. Determine the Truth-Status of the belief relative to the narrative:\n"
-    "- True if the belief is verified or entailed by the narration.\n"
-    "- False if the belief is contradicted by the narration.\n"
-    "- Unknown if the narrative does not provide sufficient evidence.\n"
-    "3. Determine the Knowledge-Access of the belief by assessing who could realistically know "
-    "it in the story world:\n"
-    "- Private if the belief is held internally without evidence others know it.\n"
-    "- Shared if it is mutually known within a subgroup through explicit acknowledgment or "
-    "obvious mutual awareness.\n"
-    "- Public if it is common ground across all actors (announced, jointly witnessed, or "
-    "mutually known to be mutually known).\n"
-    "4. Determine the Representation of the belief:\n"
-    "- Explicit if the belief is directly stated, spoken, or narrated as a mental state.\n"
-    "- Implicit if the belief must be inferred from actions, perception, or context.\n"
-    "5. Determine the Content Type by identifying what the proposition is about:\n"
-    "- Use Action/Event for happenings; Desire/Intention for plans or goals.\n"
-    "- Use Location when the proposition concerns where an entity is or was, even if it "
-    "involves a container\n"
-    "- Use Contents / Physical State only when the belief concerns what a container holds or "
-    "an object’s condition.\n"
-    "- Use Epistemic for beliefs about beliefs, knowledge, attention, or awareness.\n"
-    "6. Determine the Mental-Source of the belief, indicating how it was acquired:\n"
-    "- Narration (Order 0 only), Perception, Memory, Testimony, Inference, Imagination, or "
-    "Unknown.\n"
-    "7. Determine the Context of the belief:\n"
-    "- Deceptive if shaped by lying, omission, or misdirection.\n"
-    "- Temporal if the belief is outdated or reflects recall of a prior true state.\n"
-    "- Temporal + False indicates an outdated false belief.\n"
-    "- Temporal + True indicates accurate recall of a past fact.\n"
-    "- Counterfactual if the belief occurs in a hypothetical or pretense frame.\n"
-    "- Neutral if none apply."
-)
-
-
-def _table(story: Story) -> str:
-    rows = [f"{belief.actor} | {belief.belief}" for belief in story.beliefs]
-    return "Actor | Belief\n" + "\n".join(rows)
-
-
-def stage2_input(story: Story) -> str:
-    """Arm A's user message: the narrative and the table to label (our format)."""
-    return f"Narrative:\n{story.story}\n\nBelief table:\n{_table(story)}"
-
 
 EVENTS_INSTRUCTIONS: Final = """\
 You read a short story into the events it narrates, in the order they happen, and say who \
@@ -165,13 +98,13 @@ def label_from_events_instructions() -> str:
     """
     Arm C's second step: the paper's labelling task, with the events to work from.
 
-    The paper's own instructions, unchanged, then one paragraph pointing at the events and
-    asking for structured output, so that C differs from A only in having read the story
-    into events first, and from B only in deriving the labels itself.
+    The authors' own instructions (:data:`.upstream.PROMPT`), unchanged, then one paragraph
+    pointing at the events and asking for structured output, so that C differs from A
+    only in having read the story into events first, and from B only in deriving the
+    labels itself.
     """
     return (
-        STAGE2_L3
-        + "\n\nYou are also given the events the story narrates, read from it beforehand, "
+        PROMPT + "\n\nYou are also given the events the story narrates, read from it beforehand, "
         "with who perceived each; use them as evidence alongside the narrative. Give the "
         "labels for every numbered belief, in order."
     )
