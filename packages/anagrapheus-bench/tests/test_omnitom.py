@@ -18,8 +18,6 @@ from anagrapheus_bench.omnitom.arms import parse_table
 from anagrapheus_bench.omnitom.data import DIMENSIONS, GoldBelief, Labels, Story, split
 from anagrapheus_bench.omnitom.fold import (
     Event,
-    HybridLink,
-    HybridLinks,
     Link,
     Links,
     Reading,
@@ -228,17 +226,6 @@ def scripted(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         )
     if "read a short story into the events" in instructions:
         return _output(info, READING.model_dump())
-    if "your own judgement of four labels" in instructions:
-        judged = [
-            {
-                **link.model_dump(),
-                **STORY.beliefs[link.index].labels.model_dump(
-                    include={"truth_status", "knowledge_access", "mental_source", "context"}
-                ),
-            }
-            for link in LINKS.beliefs
-        ]
-        return _output(info, {"beliefs": judged})
     if "Do not judge whether beliefs are true" in instructions:
         return _output(info, LINKS.model_dump())
     return _output(
@@ -326,28 +313,24 @@ def test_bad_row_links_are_ignored_not_fatal() -> None:
 
 def test_the_hybrid_takes_structure_from_the_store_and_the_rest_from_the_model() -> None:
     # The model's own labels here are all wrong, so every model-decided label shows.
-    wrong = {
-        "truth_status": "Unknown",
-        "knowledge_access": "Shared",
-        "mental_source": "Imagination",
-        "context": "Counterfactual",
-    }
-    links = HybridLinks(
-        beliefs=[
-            HybridLink.model_validate({**link.model_dump(), **wrong}) for link in LINKS.beliefs
-        ]
+    wrong = labels(
+        order="3",
+        truth_status="Unknown",
+        knowledge_access="Shared",
+        mental_source="Imagination",
+        context="Counterfactual",
     )
-    labels, deciders = derive_hybrid(STORY, READING, links)
+    labels_, deciders = derive_hybrid(STORY, READING, LINKS, [wrong] * len(STORY.beliefs))
     store = derive(STORY, READING, LINKS)
     for i in range(len(STORY.beliefs)):
-        assert labels[i].order == store[i].order
-        assert labels[i].mental_source == "Imagination"
-        assert labels[i].context == "Counterfactual"
+        assert labels_[i].order == store[i].order
+        assert labels_[i].mental_source == "Imagination"
+        assert labels_[i].context == "Counterfactual"
     # World facts: truth from the store, access from the model.
-    assert (labels[0].truth_status, labels[0].knowledge_access) == ("True", "Shared")
+    assert (labels_[0].truth_status, labels_[0].knowledge_access) == ("True", "Shared")
     assert deciders[0]["knowledge_access"] == "model"
     # A linked character belief: both from the store.
-    assert (labels[5].truth_status, labels[5].knowledge_access) == ("False", "Private")
+    assert (labels_[5].truth_status, labels_[5].knowledge_access) == ("False", "Private")
     assert deciders[5] == {
         "order": "store",
         "truth_status": "store",
@@ -360,19 +343,21 @@ def test_the_hybrid_takes_structure_from_the_store_and_the_rest_from_the_model()
 
 
 def test_an_unlinked_belief_takes_the_models_truth() -> None:
-    unlinked = [
-        HybridLink.model_validate(
-            {
-                **link.model_dump(),
-                "world_row": None if link.index == 4 else link.world_row,
-                "truth_status": "True",
-                "knowledge_access": "Public",
-                "mental_source": "Perception",
-                "context": "Neutral",
-            }
-        )
-        for link in LINKS.beliefs
-    ]
-    labels, deciders = derive_hybrid(STORY, READING, HybridLinks(beliefs=unlinked))
-    assert labels[4].truth_status == "True" and deciders[4]["truth_status"] == "model"
+    unlinked = Links(
+        beliefs=[
+            link.model_copy(update={"world_row": None}) if link.index == 4 else link
+            for link in LINKS.beliefs
+        ]
+    )
+    judged = [labels(truth_status="False")] * len(STORY.beliefs)
+    labels_, deciders = derive_hybrid(STORY, READING, unlinked, judged)
+    assert labels_[4].truth_status == "False" and deciders[4]["truth_status"] == "model"
     assert deciders[4]["knowledge_access"] == "store"
+
+
+def test_a_belief_the_model_left_out_takes_the_stores_labels() -> None:
+    judged: list[Labels | None] = [labels()] * len(STORY.beliefs)
+    judged[6] = None
+    labels_, deciders = derive_hybrid(STORY, READING, LINKS, judged)
+    assert labels_[6] == derive(STORY, READING, LINKS)[6]
+    assert set(deciders[6].values()) == {"store"}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import Counter
 from typing import TYPE_CHECKING, Final, Literal
 
@@ -9,12 +10,11 @@ from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 
 from anagrapheus_bench.omnitom.data import Labels
-from anagrapheus_bench.omnitom.fold import HybridLinks, Links, Reading, derive, derive_hybrid
+from anagrapheus_bench.omnitom.fold import Links, Reading, derive, derive_hybrid
 from anagrapheus_bench.omnitom.prompts import (
     EVENTS_INSTRUCTIONS,
     LINK_INSTRUCTIONS,
     events_input,
-    hybrid_link_instructions,
     label_from_events_instructions,
     link_input,
 )
@@ -89,31 +89,45 @@ async def _read(
     return (await agent.run(events_input(story), usage=usage)).output
 
 
+async def _link(
+    story: Story, reading: Reading, model: Model, usage: RunUsage, settings: ModelSettings | None
+) -> Links:
+    agent = Agent(model, instructions=LINK_INSTRUCTIONS, output_type=Links, model_settings=settings)
+    return (
+        await agent.run(link_input(story, reading.model_dump_json(indent=1)), usage=usage)
+    ).output
+
+
 async def label_b(
     story: Story, model: Model, usage: RunUsage, settings: ModelSettings | None = None
 ) -> list[Labels | None]:
     """Read, link, and derive the structural labels through anagrapheus (see :mod:`.fold`)."""
     reading = await _read(story, model, usage, settings)
-    agent = Agent(model, instructions=LINK_INSTRUCTIONS, output_type=Links, model_settings=settings)
-    prompt = link_input(story, reading.model_dump_json(indent=1))
-    links = (await agent.run(prompt, usage=usage)).output
+    links = await _link(story, reading, model, usage, settings)
     return list(derive(story, reading, links))
 
 
 async def label_h(
     story: Story, model: Model, usage: RunUsage, settings: ModelSettings | None = None
 ) -> list[Labels | None]:
-    """Read, link and judge; the store decides where it has structure (see :mod:`.fold`)."""
+    """
+    One reading, then arm B's linking and arm C's labelling, each unchanged.
+
+    The store decides where it has structure and the model elsewhere (see
+    :func:`.fold.derive_hybrid`). The two calls after the reading are independent, so
+    they go out together: in batch mode both join the same round.
+    """
     reading = await _read(story, model, usage, settings)
-    agent = Agent(
-        model,
-        instructions=hybrid_link_instructions(),
-        output_type=HybridLinks,
-        model_settings=settings,
+    linked, judged = await asyncio.gather(
+        _link(story, reading, model, usage, settings),
+        _judge(story, reading, model, usage, settings),
+        return_exceptions=True,
     )
-    prompt = link_input(story, reading.model_dump_json(indent=1))
-    links = (await agent.run(prompt, usage=usage)).output
-    labels, _ = derive_hybrid(story, reading, links)
+    for outcome in (linked, judged):
+        if isinstance(outcome, BaseException):
+            raise outcome
+    assert isinstance(linked, Links) and isinstance(judged, list)
+    labels, _ = derive_hybrid(story, reading, linked, judged)
     return list(labels)
 
 
@@ -143,11 +157,9 @@ class _AllLabelled(BaseModel, frozen=True):
     beliefs: list[_Labelled]
 
 
-async def label_c(
-    story: Story, model: Model, usage: RunUsage, settings: ModelSettings | None = None
+async def _judge(
+    story: Story, reading: Reading, model: Model, usage: RunUsage, settings: ModelSettings | None
 ) -> list[Labels | None]:
-    """The control: read the story into events, then label every dimension itself."""
-    reading = await _read(story, model, usage, settings)
     agent = Agent(
         model,
         instructions=label_from_events_instructions(),
@@ -161,3 +173,11 @@ async def label_c(
         Labels.model_validate(by_index[i].model_dump(exclude={"index"})) if i in by_index else None
         for i in range(len(story.beliefs))
     ]
+
+
+async def label_c(
+    story: Story, model: Model, usage: RunUsage, settings: ModelSettings | None = None
+) -> list[Labels | None]:
+    """The control: read the story into events, then label every dimension itself."""
+    reading = await _read(story, model, usage, settings)
+    return await _judge(story, reading, model, usage, settings)

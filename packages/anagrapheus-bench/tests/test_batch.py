@@ -640,6 +640,69 @@ async def test_omnitom_runs_in_batch_mode_then_replays(tmp_path: Path) -> None:
     assert fake.sync_calls == 0
     assert await replay_omnitom([story], out, models=offline_models) == (1, [])
 
+    # Arm H: the reading, then the linking and labelling calls together in one round.
+    reading: Json = {
+        "actors": [],
+        "present_at_end": [],
+        "events": [
+            {"number": 1, "what": "The ball is in the box", "kind": "state", "perceived_by": []}
+        ],
+    }
+    link = {
+        "index": 0,
+        "holders": [],
+        "world_row": None,
+        "sources": [1],
+        "representation": "Explicit",
+        "content_type": "Location",
+    }
+    judged = {"index": 0, **gold.model_dump()}
+
+    def structured(body: Json) -> Json:
+        system = json.dumps(body["messages"][0])
+        payload: Json = (
+            reading
+            if "read a short story into the events" in system
+            else {"beliefs": [link]}
+            if "Do not judge whether beliefs are true" in system
+            else {"beliefs": [judged]}
+        )
+        tool = cast("list[Json]", body["tools"])[0]
+        name = cast("Json", tool["function"])["name"]
+        call = {
+            "id": "call-1",
+            "type": "function",
+            "function": {"name": name, "arguments": json.dumps(payload)},
+        }
+        return {
+            "id": "gen-1",
+            "object": "chat.completion",
+            "created": 1,
+            "model": body["model"],
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "tool_calls",
+                    "message": {"role": "assistant", "content": None, "tool_calls": [call]},
+                }
+            ],
+            "usage": {"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
+        }
+
+    fake = FakeOpenRouter(respond=structured)
+    config = OmniConfig.new(
+        arm="H", model=MODEL, split="dev", dev_per_category=1, prices={}, batch=True
+    )
+    out = tmp_path / "omnitom-h"
+    out.mkdir()
+    (out / "config.json").write_text(config.model_dump_json())
+
+    results = await run_omnitom(config, [story], out, batches=batches_for(fake), poll_seconds=0)
+
+    assert [r.score.overall for r in results] == [1.0]
+    assert [len(ids) for ids in fake.submitted] == [1, 2]
+    assert await replay_omnitom([story], out, models=offline_models) == (1, [])
+
 
 @pytest.mark.anyio
 async def test_a_provider_pin_is_lifted_to_its_own_batch(tmp_path: Path) -> None:
