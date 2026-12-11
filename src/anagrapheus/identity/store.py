@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
     from anagrapheus.identity.events import Aliased, Established, Merged, Split, Unmerged
     from anagrapheus.identity.ladder import Ladder
+    from anagrapheus.identity.trail import DecisionDetail, DecisionKind
 
 __all__ = ["AliasRow", "DecisionRow", "EntityRow", "IdentityStore", "RekeyRow"]
 
@@ -45,12 +46,17 @@ class AliasRow(NamedTuple):
 
 
 class DecisionRow(NamedTuple):
-    """One line of an entity's audit trail."""
+    """
+    One line of an entity's audit trail.
+
+    ``detail`` is the typed record for ``kind``, one of those in
+    :mod:`anagrapheus.identity.trail`; ``kind`` is always ``detail.kind``.
+    """
 
     seq: int
     entity_id: UUID
-    kind: str
-    detail: str
+    kind: DecisionKind
+    detail: DecisionDetail
 
 
 class RekeyRow(NamedTuple):

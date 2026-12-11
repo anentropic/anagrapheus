@@ -22,6 +22,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from anagrapheus.chronicle.errors import ChronicleFork, UnknownSection
+from anagrapheus.chronicle.fold import _discard
 from anagrapheus.chronicle.fold import section_id as derive_section_id
 from anagrapheus.chronicle.sections import Anchor, Section
 
@@ -61,8 +62,7 @@ def reconsolidate(
     current, events = _range(store, reader, section_id)
     drawn = summarize(events)
     if inspect.isawaitable(drawn):
-        if inspect.iscoroutine(drawn):
-            drawn.close()  # never started, so nothing was drawn
+        _discard(drawn)
         raise TypeError("the summarizer is async; use reconsolidate_async()")
     return _write(store, current, drawn)
 

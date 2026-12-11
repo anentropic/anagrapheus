@@ -9,8 +9,13 @@ import pytest
 
 from anagrapheus.identity import (
     UNGRADED,
+    AbsorbedDetail,
+    AliasedDetail,
     AmbiguousSurfaceForm,
+    CarriedAlias,
+    EstablishedDetail,
     MergeCycle,
+    MergedDetail,
     UnknownEntity,
     alias,
     establish,
@@ -131,6 +136,29 @@ def test_history_records_every_decision_in_order(rig: Rig):
     history = rig.registry.history(entity_id)
     assert [row.kind for row in history] == ["established", "aliased"]
     assert [row.seq for row in history] == [1, 2]
+    assert [row.detail for row in history] == [
+        EstablishedDetail(form="alice@corp"),
+        AliasedDetail(form="Alice", stance="believed"),
+    ]
+
+
+def test_history_says_what_a_merge_moved(rig: Rig):
+    """Each side of a merge reads back as its own typed record."""
+    kept, e1 = establish(rig.types, "acme", provenance="crm")
+    absorbed, e2 = establish(rig.types, "acme-old", provenance="import")
+    rig.commit(e1, e2, alias(rig.types, absorbed, "acme", "believed"))
+    rig.commit(merge(rig.types, kept=kept, absorbed=absorbed))
+
+    [*_, on_absorbed] = rig.registry.history(absorbed)
+    [*_, on_kept] = rig.registry.history(kept)
+    assert on_absorbed.kind == "absorbed"
+    assert on_absorbed.detail == AbsorbedDetail(
+        kept=kept,
+        absorbed=absorbed,
+        moved=(CarriedAlias("acme-old", UNGRADED, 2),),
+        shared=(CarriedAlias("acme", "believed", 3),),
+    )
+    assert on_kept.detail == MergedDetail(kept=kept, absorbed=absorbed)
 
 
 def test_history_of_an_unknown_entity_raises(rig: Rig):

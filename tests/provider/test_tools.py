@@ -129,6 +129,28 @@ def test_a_result_that_cannot_be_recorded_fails_at_the_draw(rig: Rig):
         asyncio.run(pinned_tool(rig.ledger, build)())
 
 
+def test_an_argument_keyed_by_its_address_fails_before_the_draw(rig: Rig):
+    """
+    An object whose repr is its memory address keys differently in every process.
+
+    So a replay of the call would miss every time. Refusing it at the call says so while
+    the run can still change the argument, and before the tool has touched anything.
+    """
+
+    class Opaque:
+        pass
+
+    ran: list[object] = []
+
+    def use(thing: object) -> str:
+        ran.append(thing)
+        return "used"
+
+    with pytest.raises(TypeError, match="memory address"):
+        asyncio.run(pinned_tool(rig.ledger, use)(Opaque()))
+    assert ran == []
+
+
 def test_a_tool_taking_run_context_excludes_it_from_the_key(rig: Rig):
     """
     The context is filled from the run, not by the model, and differs between runs.

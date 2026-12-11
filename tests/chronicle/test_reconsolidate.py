@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
@@ -18,9 +19,13 @@ from anagrapheus.chronicle import (
     reconsolidate,
     reconsolidate_async,
 )
+from anagrapheus.chronicle.migrations import COMPONENT, MIGRATIONS
+from anagrapheus.chronicle.sqlite import _COLUMNS, SQLiteChronicleStore
+from anagrapheus.timeline.migrations import component_version, migrate
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Awaitable, Sequence
+    from pathlib import Path
 
     from anagrapheus.timeline.envelope import StoredEvent
 
@@ -136,6 +141,33 @@ def test_the_sync_variant_refuses_an_async_summarizer_without_writing(rig: Rig):
     with pytest.raises(TypeError, match="reconsolidate_async"):
         reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # pyright: ignore[reportArgumentType]
 
+    assert [a.section_id for a in rig.anchors.all()] == [original.section_id]
+
+
+def test_the_sync_variant_cancels_a_task_it_cannot_await(rig: Rig):
+    """A plain function returning a task is refused, and the task does not go on drawing."""
+    original = _consolidated(rig)
+    drawn: list[int] = []
+
+    async def draw() -> Consolidation:
+        drawn.append(1)
+        return Consolidation(prose="never")
+
+    tasks: list[asyncio.Task[Consolidation]] = []
+
+    def summarize(events: Sequence[StoredEvent]) -> Awaitable[Consolidation]:
+        tasks.append(asyncio.ensure_future(draw()))
+        return tasks[-1]
+
+    async def main() -> None:
+        with pytest.raises(TypeError, match="reconsolidate_async"):
+            reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # pyright: ignore[reportArgumentType]
+        await asyncio.sleep(0)
+
+    asyncio.run(main())
+    assert len(tasks) == 1
+    assert tasks[0].cancelled()
+    assert drawn == []
     assert [a.section_id for a in rig.anchors.all()] == [original.section_id]
 
 
@@ -268,3 +300,36 @@ def test_a_load_that_would_fork_lands_nothing(rig: Rig):
         rig.chronicle.load(incoming)
 
     assert [a.section_id for a in rig.anchors.all()] == ["1-2"]
+
+
+@pytest.mark.parametrize(
+    "pins",
+    [(), ("",), ("p1:two\nlines:abc",), ("p1:a:1", "", "p1:b:2")],
+    ids=["none", "one-blank", "newline-in-kind", "blank-between"],
+)
+def test_the_store_keeps_a_sections_pins_exactly(rig: Rig, pins: tuple[str, ...]):
+    """A pin key's kind is caller text, so no separator character is safe to join on."""
+    rig.chronicle.append(Section(Anchor("1-2", 1, 2, 2, None), "by hand", pins))
+
+    stored = rig.prose.section("1-2")
+    assert stored is not None
+    assert stored.pins == pins
+
+
+def test_upgrading_keeps_the_pins_a_v1_row_held(tmp_path: Path):
+    """Rows written newline-joined, before pins were JSON, read back as the same keys."""
+    conn = sqlite3.connect(tmp_path / "v1.db", autocommit=True)
+    migrate(conn, COMPONENT, MIGRATIONS[:1])
+    conn.execute(
+        f"INSERT INTO chronicle_sections ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("1-2", 1, 2, 2, None, "two pins", "p1:a:1\np1:b:2"),
+    )
+    conn.execute(
+        f"INSERT INTO chronicle_sections ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("3-4", 3, 4, 4, None, "no pins", ""),
+    )
+
+    store = SQLiteChronicleStore(conn)
+
+    assert component_version(conn, COMPONENT) == len(MIGRATIONS)
+    assert [s.pins for s in store.export()] == [("p1:a:1", "p1:b:2"), ()]

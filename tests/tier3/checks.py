@@ -23,7 +23,7 @@ response, keys differently from the live one and the replay diverges.
   round-trip faithfully changes request two's key, and only a multi-step call can show
   that. The tool is forced on step one so the check cannot pass by the model choosing
   not to call it.
-- :func:`check_stream` — the accumulated stream is what is pinned (M5), and the replay
+- :func:`check_stream` — the accumulated stream is what is pinned, and the replay
   is a synthetic stream rebuilt from it.
 
 **Run two ways.** ``tests/tier3/test_live_smoke.py`` runs them against every route with a

@@ -29,7 +29,7 @@ does not reproduce.
 # Design: note 04; upstream agent-core doc 00 §2, §4, §4a, §4c.
 
 from anagrapheus.provider.errors import ProviderError
-from anagrapheus.provider.model import PIN_KIND, PinnedModel
+from anagrapheus.provider.model import PIN_KIND, CallDetail, CallUsage, PinnedModel, ShownMessage
 from anagrapheus.provider.policy import CallPolicy, SemanticCallPolicy
 from anagrapheus.provider.stream import PinnedStreamedResponse
 from anagrapheus.provider.tools import PIN_KIND as TOOL_PIN_KIND
@@ -38,10 +38,13 @@ from anagrapheus.provider.tools import pinned_tool
 __all__ = [
     "PIN_KIND",
     "TOOL_PIN_KIND",
+    "CallDetail",
     "CallPolicy",
+    "CallUsage",
     "PinnedModel",
     "PinnedStreamedResponse",
     "ProviderError",
     "SemanticCallPolicy",
+    "ShownMessage",
     "pinned_tool",
 ]

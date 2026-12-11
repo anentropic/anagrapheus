@@ -45,7 +45,7 @@ def test_a_streamed_call_opens_the_stream_once(rig: Rig):
 
 def test_strict_replay_never_opens_the_stream(rig: Rig):
     """
-    M4's property, carried through a path that would otherwise connect first.
+    Strict replay reaches no model, even on a path that would otherwise connect first.
 
     The miss raises before ``effect`` is entered, so "no model was reached" stays
     something the test holds rather than hopes — which matters more here than for a

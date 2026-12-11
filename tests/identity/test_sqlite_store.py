@@ -21,6 +21,7 @@ from anagrapheus.identity import (
 )
 from anagrapheus.identity.fold import FOLD_NAME
 from anagrapheus.identity.migrations import COMPONENT, LATEST_VERSION, MIGRATIONS
+from anagrapheus.identity.trail import UnmergedDetail
 from anagrapheus.timeline import EventTypeRegistry
 from anagrapheus.timeline.migrations import COMPONENT as TIMELINE_COMPONENT
 from anagrapheus.timeline.migrations import SchemaTooNew, component_version, migrate
@@ -313,7 +314,8 @@ def test_an_unmerge_over_a_migrated_v1_merge_gives_nothing_back_until_rebuild(tm
         assert rig.registry.surface_forms(ABSORBED) == []
         assert rig.registry.resolve("acme-old").sole() == KEPT
         last = rig.registry.history(ABSORBED)[-1]
-        assert (last.kind, json.loads(last.detail)["restored"]) == ("unmerged", [])
+        assert isinstance(last.detail, UnmergedDetail)
+        assert last.detail.restored == ()
 
         rig.rebuild()
 
@@ -515,10 +517,8 @@ def test_a_populated_v2_projection_keeps_its_paths_through_v3(
         rig.commit(unmerge(rig.types, rig.registry, kept=OTHER, absorbed=ABSORBED))
 
         last = rig.registry.history(ABSORBED)[-1]
-        assert (last.kind, json.loads(last.detail)["restored"]) == (
-            "unmerged",
-            ["acme-old", "acme-uk"],
-        )
+        assert isinstance(last.detail, UnmergedDetail)
+        assert last.detail.restored == ("acme-old", "acme-uk")
         assert _path_members(conn) == {("acme-b", 5, 7)}
         shown = {
             entity: {(r.surface_form, r.stance, r.seq) for r in rig.registry.surface_forms(entity)}

@@ -21,10 +21,14 @@ from anagrapheus.timeline import (
     SQLiteEventStore,
     register_builtin_events,
 )
+from anagrapheus.timeline.errors import PinInFlight
 from anagrapheus.timeline.pins import pin_key
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
+
+    from anagrapheus.timeline.pins import PinResolver
 
 KEY = pin_key("test", {"same": "call"})
 
@@ -158,5 +162,57 @@ def test_the_scratch_never_sees_a_duplicate_insert(tmp_path: Path, count: int):
         rows = store.scratch_list(ledger.unit_id)
         assert len(rows) == 1
         assert rows[0].attempts == count
+    finally:
+        store.close()
+
+
+def _ledger(store: SQLiteEventStore, types: EventTypeRegistry, ledger: PinLedger) -> PinResolver:
+    return ledger
+
+
+def _record_mode(
+    store: SQLiteEventStore, types: EventTypeRegistry, ledger: PinLedger
+) -> PinResolver:
+    return ReplayPins.from_events(list(store.read()), types, on_miss="record", into=ledger)
+
+
+@pytest.mark.parametrize("make", [_ledger, _record_mode], ids=["ledger", "record-replay"])
+def test_a_synchronous_resolve_refuses_a_key_being_drawn(
+    tmp_path: Path, make: Callable[[SQLiteEventStore, EventTypeRegistry, PinLedger], PinResolver]
+):
+    """
+    A plain ``resolve`` cannot wait for an awaited draw on its key, so it must not draw.
+
+    Drawing anyway runs the effect twice, and the awaited draw then fails on the
+    scratch's primary key after its call was already spent.
+    """
+    store, types, ledger = build(tmp_path / "a.db")
+    resolver = make(store, types, ledger)
+    sync_fired: list[int] = []
+    release = asyncio.Event()
+
+    async def effect() -> str:
+        await release.wait()
+        return "awaited"
+
+    def sync_effect() -> str:
+        sync_fired.append(1)
+        return "sync"
+
+    async def main() -> str:
+        task = asyncio.ensure_future(
+            resolver.resolve_async(KEY, kind="test", effect=effect, interpret=lambda r: r)
+        )
+        await asyncio.sleep(0)  # the awaited draw is now in flight
+        with pytest.raises(PinInFlight, match="resolve_async"):
+            resolver.resolve(KEY, kind="test", effect=sync_effect, interpret=lambda r: r)
+        release.set()
+        return await task
+
+    try:
+        assert asyncio.run(main()) == "awaited"
+        assert sync_fired == []
+        [row] = store.scratch_list(ledger.unit_id)
+        assert row.result == "awaited"
     finally:
         store.close()

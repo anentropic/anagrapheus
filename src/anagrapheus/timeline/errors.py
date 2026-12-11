@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__ = [
     "ConcurrencyError",
     "DuplicateEventType",
+    "PinInFlight",
     "TimelineError",
     "UnknownEventType",
     "UpcastGap",
@@ -27,6 +28,15 @@ class ConcurrencyError(TimelineError):
 
 class DuplicateEventType(TimelineError):
     """An event key or payload model was registered more than once."""
+
+
+class PinInFlight(TimelineError):
+    """
+    A synchronous ``resolve`` named a key that an awaited draw is drawing right now.
+
+    The synchronous path cannot wait for that draw to finish, and drawing again would
+    run the effect twice under one key. Resolve the key with ``resolve_async`` instead.
+    """
 
 
 class UnknownEventType(TimelineError):

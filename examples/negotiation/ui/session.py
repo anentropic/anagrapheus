@@ -25,7 +25,6 @@ longest run is a few hundred messages.
 from __future__ import annotations
 
 import logging
-import re
 import tempfile
 import threading
 import time
@@ -56,9 +55,6 @@ __all__ = ["Hub", "Runner", "WATCHED_LOGGERS"]
 WATCHED_LOGGERS = ("anagrapheus", "examples.negotiation")
 
 type Message = dict[str, Any]
-
-#: The round loop's step announcements -- "round 2: read -- ..." -- and nothing else.
-_STEP = re.compile(r"^(round \d+: (?:act|say|leak|read|close))(?: --|$)")
 
 
 @dataclass
@@ -273,9 +269,9 @@ class Runner(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         try:
             message = record.getMessage()
-            if record.name == "examples.negotiation.rounds" and (step := _STEP.match(message)):
-                # A round's step announcements double as the frame's phase label.
-                self._phase = step.group(1)
+            if isinstance(phase := getattr(record, "phase", None), str):
+                # A round's step announcements carry the frame's phase label.
+                self._phase = phase
             self._hub.publish(
                 {
                     "type": "log",

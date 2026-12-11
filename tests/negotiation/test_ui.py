@@ -273,10 +273,10 @@ def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
 
 def test_a_cross_site_form_post_cannot_start_a_run(server: str, runner: tuple[Hub, Runner]):
     """
-    Review finding: ``/run`` parsed JSON whatever the content type said.
+    ``/run`` parses JSON only when the content type says it is JSON.
 
     A ``text/plain`` POST is one any website can send to a loopback server without a
-    CORS preflight -- and it would have started a run on this process's provider keys.
+    CORS preflight, and accepting it would start a run on this process's provider keys.
     """
     hub, _ = runner
     body = json.dumps({"models": []}).encode()

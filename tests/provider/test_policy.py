@@ -374,6 +374,19 @@ def test_a_setting_that_changes_the_draw_changes_the_key():
     assert material(messages, "m", PARAMS, {"max_tokens": 10}) != material(messages, "m", PARAMS)
 
 
+def test_a_setting_keyed_by_its_address_is_refused():
+    """A default repr names a memory address, so the key would differ in every process."""
+
+    class Opaque:
+        pass
+
+    messages = [ModelRequest(parts=[UserPromptPart(content="hi")])]
+    settings = cast("ModelSettings", {"extra_body": {"client": Opaque()}})
+
+    with pytest.raises(TypeError, match="memory address"):
+        material(messages, "m", PARAMS, settings)
+
+
 def test_a_setting_about_delivery_does_not():
     """
     Settings about how the call travels stay out of the key.
