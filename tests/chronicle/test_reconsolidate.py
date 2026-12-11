@@ -20,7 +20,7 @@ from anagrapheus.chronicle import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Awaitable, Sequence
 
     from anagrapheus.timeline.envelope import StoredEvent
 
@@ -136,6 +136,33 @@ def test_the_sync_variant_refuses_an_async_summarizer_without_writing(rig: Rig):
     with pytest.raises(TypeError, match="reconsolidate_async"):
         reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # pyright: ignore[reportArgumentType]
 
+    assert [a.section_id for a in rig.anchors.all()] == [original.section_id]
+
+
+def test_the_sync_variant_cancels_a_task_it_cannot_await(rig: Rig):
+    """A plain function returning a task is refused, and the task does not go on drawing."""
+    original = _consolidated(rig)
+    drawn: list[int] = []
+
+    async def draw() -> Consolidation:
+        drawn.append(1)
+        return Consolidation(prose="never")
+
+    tasks: list[asyncio.Task[Consolidation]] = []
+
+    def summarize(events: Sequence[StoredEvent]) -> Awaitable[Consolidation]:
+        tasks.append(asyncio.ensure_future(draw()))
+        return tasks[-1]
+
+    async def main() -> None:
+        with pytest.raises(TypeError, match="reconsolidate_async"):
+            reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # pyright: ignore[reportArgumentType]
+        await asyncio.sleep(0)
+
+    asyncio.run(main())
+    assert len(tasks) == 1
+    assert tasks[0].cancelled()
+    assert drawn == []
     assert [a.section_id for a in rig.anchors.all()] == [original.section_id]
 
 
