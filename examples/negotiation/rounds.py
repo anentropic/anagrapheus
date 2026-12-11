@@ -56,6 +56,20 @@ __all__ = ["Leak", "Round", "Turn", "play_round"]
 _log = logging.getLogger(__name__)
 
 
+def _announce(number: int, step: str, what: str = "", *args: object) -> None:
+    """
+    Log the start of one step of a round, with the step as structured data.
+
+    The record carries ``phase`` (``"round 2: read"``) through ``extra``, so a reader
+    such as the UI takes the step from there rather than parsing the message.
+    """
+    phase = f"round {number}: {step}"
+    if what:
+        _log.info("%s -- %s", phase, what % args if args else what, extra={"phase": phase})
+    else:
+        _log.info("%s", phase, extra={"phase": phase})
+
+
 @dataclass(frozen=True, slots=True)
 class Leak:
     """
@@ -136,7 +150,7 @@ def play_round(
     opponents = {party: next(p for p in agents if p != party) for party in agents}
 
     # -- 1. act: every party proposes before any offer is recorded ----------------------
-    _log.info("round %d: act -- each party proposes, unseen by the other", number)
+    _announce(number, "act", "each party proposes, unseen by the other")
     offers = {party: agent.propose(opponents[party], clause) for party, agent in agents.items()}
     for party, offer in offers.items():
         _log.info(
@@ -148,7 +162,7 @@ def play_round(
         )
 
     # -- 2. say ------------------------------------------------------------------------
-    _log.info("round %d: say -- offers are stated in the room", number)
+    _announce(number, "say", "offers are stated in the room")
     said = {
         # Everyone at the table is in the room, which is what "stated" means here.
         party: record_offer(table, offer, party=party, clause=clause, heard_by=tuple(agents))
@@ -157,9 +171,10 @@ def play_round(
 
     # -- 3. leak -----------------------------------------------------------------------
     if leak is not None:
-        _log.info(
-            "round %d: leak -- %s lets slip %r, overheard by %s",
+        _announce(
             number,
+            "leak",
+            "%s lets slip %r, overheard by %s",
             leak.speaker,
             leak.suggests,
             leak.overheard_by,
@@ -171,7 +186,7 @@ def play_round(
     table.projector.catch_up()
 
     # -- 4. read -----------------------------------------------------------------------
-    _log.info("round %d: read -- each party concludes something about the other", number)
+    _announce(number, "read", "each party concludes something about the other")
     readings = {
         party: agent.update(
             opponents[party], clause, observed=_observed(table, party, offers, leak)
@@ -202,7 +217,7 @@ def play_round(
     }
 
     # -- 5. close ----------------------------------------------------------------------
-    _log.info("round %d: close", number)
+    _announce(number, "close")
     closing = table.types.pending(domain.RoundClosed(round_number=number))
     table.append(closing)
     table.projector.catch_up()
