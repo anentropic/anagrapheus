@@ -39,6 +39,7 @@ from anyio.to_thread import run_sync
 from pydantic_ai import RunContext
 from pydantic_core import to_jsonable_python
 
+from anagrapheus.provider.policy import _keyable_repr
 from anagrapheus.timeline.pins import pin_key
 from anagrapheus.timeline.replay import PinMiss
 
@@ -130,7 +131,7 @@ def pinned_tool[**P, R](
                         for parameter, value in bound.arguments.items()
                         if parameter != injected
                     },
-                    fallback=repr,
+                    fallback=_keyable_repr,
                 ),
             ),
         }

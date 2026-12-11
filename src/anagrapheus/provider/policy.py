@@ -67,6 +67,7 @@ replay across the upgrade can return an answer drawn under the old default.
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -84,6 +85,32 @@ if TYPE_CHECKING:
     from anagrapheus.timeline._canonical import Json
 
 __all__ = ["CallPolicy", "SemanticCallPolicy"]
+
+#: What a repr that names an object's memory address contains: ``<Foo object at 0x7f...>``,
+#: ``<function f at 0x7f...>`` and the like.
+_ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
+
+
+def _keyable_repr(value: object) -> str:
+    """
+    The ``fallback`` for key material that JSON cannot hold: the value's repr.
+
+    Refuses a repr that names a memory address, since that differs in every process:
+    a key built from it would never match on replay, and the miss would say nothing
+    about why.
+
+    Raises:
+        TypeError: ``value``'s repr names its memory address.
+    """
+    text = repr(value)
+    if _ADDRESS.search(text):
+        raise TypeError(
+            f"cannot key a pin on {type(value).__qualname__}: its repr names its memory "
+            "address, which differs in every process; give it a __repr__ that states its "
+            "value, or pass something JSON can hold"
+        )
+    return text
+
 
 #: Part fields that vary between two calls that are the same call.
 _VOLATILE = frozenset(
@@ -228,7 +255,9 @@ class SemanticCallPolicy:
         The fields in :data:`_DELIVERY` are dropped: they change how the request travels,
         not what is drawn.
         """
-        dumped = _chosen(parameters, cast("Json", to_jsonable_python(parameters, fallback=repr)))
+        dumped = _chosen(
+            parameters, cast("Json", to_jsonable_python(parameters, fallback=_keyable_repr))
+        )
         if not isinstance(dumped, dict):
             return dumped
         return {
@@ -252,7 +281,7 @@ class SemanticCallPolicy:
         """
         if not settings:
             return {}
-        dumped = cast("Json", to_jsonable_python(settings, fallback=repr))
+        dumped = cast("Json", to_jsonable_python(settings, fallback=_keyable_repr))
         if not isinstance(dumped, dict):
             return {}
         drawn: dict[str, Json] = {}
