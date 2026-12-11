@@ -21,13 +21,12 @@ from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Literal, Self, cast
 
-from anyio import Event
 from pydantic import BaseModel
 
 from anagrapheus.timeline._canonical import Json, concrete_json
 from anagrapheus.timeline.envelope import DomainEvent, StoredEvent
 from anagrapheus.timeline.errors import PinInFlight, TimelineError, UpcastGap
-from anagrapheus.timeline.pins import PinKey, PinPromoted, _in_flight
+from anagrapheus.timeline.pins import PinKey, PinPromoted, _in_flight, _KeyGate
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
 
 if TYPE_CHECKING:
@@ -108,8 +107,8 @@ class ReplayPins:
         self._into = into
         self._hits = 0
         # Keys with a draw in flight right now, plain or streamed, so concurrent draws
-        # for one key coalesce; see `_await_inflight`.
-        self._inflight: dict[PinKey, Event] = {}
+        # for one key coalesce. The same mechanism as the live ledger's.
+        self._inflight = _KeyGate()
         self._divergence: Divergence | None = None
 
     @classmethod
@@ -231,15 +230,12 @@ class ReplayPins:
         # pins a fresh draw, so it has the same gap between the check and the write --
         # and it must coordinate with `resolve_stream`, since a streamed call and a
         # plain one share a key.
-        await self._await_inflight(key)
+        await self._inflight.wait(key)
         if key in self._pins:
             return interpret(cast("R", self._hit(key, kind)))
         ledger = self._miss(key, kind)
-        gate = self._begin(key)
-        try:
+        with self._inflight.claim(key):
             raw = await ledger.resolve_async(key, kind=kind, effect=effect, interpret=_raw)
-        finally:
-            self._end(key, gate)
         return interpret(self._remember(key, raw))
 
     @asynccontextmanager
@@ -265,7 +261,7 @@ class ReplayPins:
         boundaries and timing are this library's rather than the provider's. It
         replays *a* stream, which is not the same claim as having streamed.
         """
-        await self._await_inflight(key)
+        await self._inflight.wait(key)
         if key in self._pins:
             yield interpret(cast("R", self._hit(key, kind)))
             return
@@ -273,8 +269,7 @@ class ReplayPins:
         # After the wait, so a caller that ends up reusing another's pin never counts
         # as a divergence.
         ledger = self._miss(key, kind)
-        gate = self._begin(key)
-        try:
+        with self._inflight.claim(key):
             # The ledger records even an abandoned stream, as it does live: record mode
             # builds a corpus, and a partial response is part of what happened. The
             # wrappers keep a copy here too, so later calls on this key are hits.
@@ -286,30 +281,6 @@ class ReplayPins:
                 interpret=lambda raw: interpret(self._remember(key, raw)),
             ) as stream:
                 yield stream
-        finally:
-            self._end(key, gate)
-
-    async def _await_inflight(self, key: PinKey) -> None:
-        """
-        Block while another caller is drawing this key, plain or streamed.
-
-        One mechanism for both async shapes, as on the live ledger — the two transports
-        share a key by design, so two independent guards would leave exactly the gap
-        each closed on its own path. Ownerless, because `resolve_stream` holds its claim
-        across a ``yield`` that another task may finalize.
-        """
-        while (gate := self._inflight.get(key)) is not None:
-            await gate.wait()
-
-    def _begin(self, key: PinKey) -> Event:
-        """Claim this key for the current draw. Safe without a lock: no await here."""
-        gate = self._inflight[key] = Event()
-        return gate
-
-    def _end(self, key: PinKey, gate: Event) -> None:
-        """Release the claim and wake everyone waiting on it, drawn or failed."""
-        del self._inflight[key]
-        gate.set()
 
     def _hit(self, key: PinKey, kind: str) -> Json:
         """Answer from the pins; in record mode, adopt the answer into the new run."""

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from typing import TYPE_CHECKING, Protocol, cast
 from uuid import UUID
 
@@ -36,7 +36,7 @@ from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
 from anagrapheus.timeline.store import ScratchRow
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+    from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Mapping
     from contextlib import AbstractAsyncContextManager
 
     from anagrapheus.timeline.envelope import Envelope, PendingEvent
@@ -204,6 +204,55 @@ def _in_flight(key: PinKey) -> str:
     )
 
 
+class _KeyGate:
+    """
+    The per-key in-flight gate both resolvers share: who is drawing which key right now.
+
+    **One mechanism for both async shapes**, which is what makes a streamed call and a
+    plain one on the same key coalesce rather than race. They *do* share a key by design
+    -- see the provider layer's note on transport not being part of the call's identity
+    -- so two independent guards would leave exactly the gap they each closed on their
+    own path. One gate per key, removed as soon as the draw ends, so this never grows
+    with the corpus.
+
+    Not an ``anyio.Lock``, because ``resolve_stream`` holds its claim across a ``yield``
+    and a lock is task-affine: it refuses a release by a task that did not acquire it,
+    and a stream may be finalized by a different task than opened it. An ``Event`` has
+    no owner.
+    """
+
+    def __init__(self) -> None:
+        self._inflight: dict[PinKey, Event] = {}
+
+    def __contains__(self, key: object) -> bool:
+        """Whether a draw holds ``key`` right now."""
+        return key in self._inflight
+
+    async def wait(self, key: PinKey) -> None:
+        """
+        Block while another caller is drawing this key, however it is drawing it.
+
+        Re-checks after waking, since the claim it was waiting on may have been replaced
+        by another claimant.
+        """
+        while (gate := self._inflight.get(key)) is not None:
+            await gate.wait()
+
+    @contextmanager
+    def claim(self, key: PinKey) -> Generator[None]:
+        """
+        Hold ``key`` for the current draw; release it and wake every waiter on exit.
+
+        Safe without a lock: there is no await between the check and the claim.
+        """
+        gate = self._inflight[key] = Event()
+        try:
+            yield
+        finally:
+            del self._inflight[key]
+            gate.set()
+
+
 class PinLedger:
     """
     The live resolver for one unit of work.
@@ -231,9 +280,8 @@ class PinLedger:
         self._registry = registry
         self.unit_id = unit_id if unit_id is not None else uuid.uuid7()
         self._promote_as = promote_as
-        # Keys with a draw in flight right now, plain or streamed. One gate per key,
-        # removed as soon as the draw ends, so this never grows with the corpus.
-        self._inflight: dict[PinKey, Event] = {}
+        # Keys with a draw in flight right now, plain or streamed.
+        self._inflight = _KeyGate()
         # A record-mode replay's first miss, promoted with the pins at `commit`.
         self._diverged: ReplayDiverged | None = None
 
@@ -307,15 +355,12 @@ class PinLedger:
         # the second write hits the primary key -- breaking the one promise this layer
         # makes. The gate is shared with `resolve_stream` and keyed, so a streamed and
         # a plain call on one key coalesce while different keys still run concurrently.
-        await self._await_inflight(key)
+        await self._inflight.wait(key)
         found, pinned = self._reuse(key)
         if found:
             return interpret(cast("R", pinned))
-        gate = self._begin(key)
-        try:
+        with self._inflight.claim(key):
             raw = self._record(key, kind, await effect())
-        finally:
-            self._end(key, gate)
         return interpret(raw)
 
     @asynccontextmanager
@@ -341,15 +386,14 @@ class PinLedger:
         partial response is an outcome the model produced, and replaying it as the same
         partial is more faithful than either discarding it or pretending it finished.
         """
-        await self._await_inflight(key)
+        await self._inflight.wait(key)
         found, pinned = self._reuse(key)
         if found:
             # Never opens the effect: a reused pin costs no connection at all.
             yield interpret(cast("R", pinned))
             return
 
-        gate = self._begin(key)
-        try:
+        with self._inflight.claim(key):
             async with effect() as live:
                 try:
                     yield live
@@ -358,37 +402,6 @@ class PinLedger:
                     # arrived. `capture` reads the accumulation, which is well-defined
                     # at any point, so this is safe on the exception path too.
                     self._record(key, kind, capture(live))
-        finally:
-            self._end(key, gate)
-
-    async def _await_inflight(self, key: PinKey) -> None:
-        """
-        Block while another caller is drawing this key, however it is drawing it.
-
-        **One mechanism for both async shapes**, which is what makes a streamed call and
-        a plain one on the same key coalesce rather than race. They *do* share a key by
-        design — see the provider layer's note on transport not being part of the call's
-        identity — so two independent guards would leave exactly the gap they each
-        closed on their own path.
-
-        Not an ``anyio.Lock``, because :meth:`resolve_stream` holds its claim across a
-        ``yield`` and a lock is task-affine: it refuses a release by a task that did not
-        acquire it, and a stream may be finalized by a different task than opened it. An
-        ``Event`` has no owner. The loop re-checks after waking, since the waiter it was
-        waiting on may have been replaced by another claimant.
-        """
-        while (gate := self._inflight.get(key)) is not None:
-            await gate.wait()
-
-    def _begin(self, key: PinKey) -> Event:
-        """Claim this key for the current draw. Safe without a lock: no await here."""
-        gate = self._inflight[key] = Event()
-        return gate
-
-    def _end(self, key: PinKey, gate: Event) -> None:
-        """Release the claim and wake everyone waiting on it, drawn or failed."""
-        del self._inflight[key]
-        gate.set()
 
     def _reuse(self, key: PinKey) -> tuple[bool, Json]:
         """The pinned result for ``key`` and whether there was one, bumping attempts."""
