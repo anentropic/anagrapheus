@@ -9,6 +9,7 @@ it commit together.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -259,13 +260,14 @@ def _supersession_order(sections: Iterable[Section]) -> list[Section]:
 
 
 def _dump(pins: tuple[str, ...]) -> str:
-    """Pins as one text column. Newline-joined: a pin key never contains one."""
-    return "\n".join(pins)
+    """Pins as one text column: a JSON array, since a key's kind may hold any character."""
+    return json.dumps(list(pins))
 
 
 def _parse(raw: str) -> tuple[str, ...]:
-    """The inverse of :func:`_dump`, treating empty as no pins rather than one blank."""
-    return tuple(raw.split("\n")) if raw else ()
+    """The inverse of :func:`_dump`."""
+    pins: list[str] = json.loads(raw)
+    return tuple(pins)
 
 
 def _row(row: sqlite3.Row) -> Section:

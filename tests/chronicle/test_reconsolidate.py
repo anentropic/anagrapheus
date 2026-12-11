@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
@@ -18,9 +19,13 @@ from anagrapheus.chronicle import (
     reconsolidate,
     reconsolidate_async,
 )
+from anagrapheus.chronicle.migrations import COMPONENT, MIGRATIONS
+from anagrapheus.chronicle.sqlite import _COLUMNS, SQLiteChronicleStore
+from anagrapheus.timeline.migrations import component_version, migrate
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Sequence
+    from pathlib import Path
 
     from anagrapheus.timeline.envelope import StoredEvent
 
@@ -309,3 +314,22 @@ def test_the_store_keeps_a_sections_pins_exactly(rig: Rig, pins: tuple[str, ...]
     stored = rig.prose.section("1-2")
     assert stored is not None
     assert stored.pins == pins
+
+
+def test_upgrading_keeps_the_pins_a_v1_row_held(tmp_path: Path):
+    """Rows written newline-joined, before pins were JSON, read back as the same keys."""
+    conn = sqlite3.connect(tmp_path / "v1.db", autocommit=True)
+    migrate(conn, COMPONENT, MIGRATIONS[:1])
+    conn.execute(
+        f"INSERT INTO chronicle_sections ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("1-2", 1, 2, 2, None, "two pins", "p1:a:1\np1:b:2"),
+    )
+    conn.execute(
+        f"INSERT INTO chronicle_sections ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("3-4", 3, 4, 4, None, "no pins", ""),
+    )
+
+    store = SQLiteChronicleStore(conn)
+
+    assert component_version(conn, COMPONENT) == len(MIGRATIONS)
+    assert [s.pins for s in store.export()] == [("p1:a:1", "p1:b:2"), ()]
