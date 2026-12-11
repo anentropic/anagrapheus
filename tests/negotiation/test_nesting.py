@@ -1,13 +1,13 @@
 """
 Higher-order belief, derived and never stored — the rules for it asserted as behaviour.
 
-The M7 demo stored ``party:{a}:model-of:{b}`` and called it higher-order belief. NVM
-rules that out — *"no `BeliefState` ever stores 'X believes Y believes …'"* — because a
-stored model is folded forward by the same world events that move first-order belief,
-and a false belief about someone else's belief stops being representable.
+Storing ``party:{a}:model-of:{b}`` and calling it higher-order belief is ruled out
+— *"no `BeliefState` ever stores 'X believes Y believes …'"* — because a stored model is
+folded forward by the same world events that move first-order belief, and a false
+belief about someone else's belief stops being representable.
 
 The load-bearing test here is :func:`test_a_false_belief_survives_the_world_moving`,
-because it is the one the stored design **could not pass**. Everything else guards the
+because it is the one a stored design **cannot pass**. Everything else guards the
 constraints that make it possible.
 """
 
@@ -99,11 +99,11 @@ def test_a_view_cannot_reach_another_partys_private_scope(table: Table):
     *"If you peeked at B's actual scope you would get the true answer, not A's
     (possibly wrong) model, and false belief becomes unrepresentable."*
 
-    What is asserted, and it is narrower than an earlier version of this docstring
-    claimed: the guarded reader **raises** on a scope outside the party's information
-    set, and no attribute of the view is a bound method of the core. Not that the core
-    is unreachable — it is, through `read.__closure__`, and Python offers no way to
-    prevent that. Ordinary reads are checked; that is the claim.
+    What is asserted, and it is narrower than it may sound: the guarded reader
+    **raises** on a scope outside the party's information set, and no attribute of the
+    view is a bound method of the core. Not that the core is unreachable — it is,
+    through `read.__closure__`, and Python offers no way to prevent that. Ordinary reads
+    are checked; that is the claim.
     """
     fisheries = table.table_clause("fisheries")
     source = uuid.uuid7()
@@ -163,7 +163,7 @@ def test_a_view_sees_parties_and_clauses_seated_after_it_was_built(table: Table)
 
 def test_a_false_belief_survives_the_world_moving(table: Table):
     """
-    The guard-and-courier case, translated — **the assertion M7 could not make**.
+    The guard-and-courier case, translated — **the assertion a stored model cannot make**.
 
     The guard watches a courier stash a letter, watches the courier *leave*, then
     watches a thief move it. The guard's own belief updates on the move; the guard's

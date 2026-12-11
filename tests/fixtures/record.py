@@ -123,8 +123,7 @@ def replay_lineup(header: Mapping[str, Json]) -> Lineup:
     are in the key. But that is the safe choice rather than a demonstrated need: an
     ``OpenAIChatModel`` over the same provider, with the same id and a different class,
     replays this corpus just as well, because for these two classes the request comes
-    out the same. An earlier draft of this docstring claimed the profile was needed too,
-    and a mutant that swapped the class showed it was not.
+    out the same.
     """
     specs = cast("list[str]", header["models"])
 

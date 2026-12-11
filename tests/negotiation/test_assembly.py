@@ -1,11 +1,10 @@
 """
 What each of the demo's model calls is shown, checked by its sources rather than its words.
 
-Since M9 every call assembles its prompt from a grant, so the context knows
-every belief, event and section it was built from. That turns the demo's worst prompt
-defect into an assertion: a private remark reached the speaker's own prompt through the
-chronicle's shared prose, and nothing failed, because the scripted counterpart ignored
-the prose. These tests would have failed.
+Every call assembles its prompt from a grant, so the context knows every belief, event
+and section it was built from. That turns a prompt defect into an assertion: a private
+remark reaching the speaker's own prompt through the chronicle's shared prose fails
+here, though the scripted counterpart, which ignores the prose, would not notice it.
 """
 
 from __future__ import annotations

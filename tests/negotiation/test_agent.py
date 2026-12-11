@@ -1,9 +1,9 @@
 """
 The agent reads a *derived* model of its counterpart, and its offer moves with it.
 
-Since M8 there is no `model-of` scope to read. Nested belief is never stored, so the third
-line of the brief is reconstructed from access-beliefs at assembly time and discarded
-with the brief. What the agent does is unchanged; where the belief comes from is not.
+There is no `model-of` scope to read. Nested belief is never stored, so the third line of
+the brief is reconstructed from access-beliefs at assembly time and discarded with the
+brief.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def _set_up(table: Table, *, believed: str) -> uuid.UUID:
     """
     The UK says `never`; the EU comes to believe `believed`; the EU wants to settle.
 
-    The third of those is no longer a row the test writes. It is a remark the EU
+    The third of those is not a row the test writes. It is a remark the EU
     overheard plus the EU's belief that the UK let it slip — and the model falls out of
     those, freshly, every time it is asked for.
     """
@@ -184,12 +184,12 @@ def test_the_brief_carries_what_the_update_call_concluded(table: Table):
 
 def test_the_offer_changes_when_only_the_reading_changes(table: Table):
     """
-    M7's behavioural test, for the update call instead of the derived model.
+    The behavioural test for the update call, as the derived model has its own.
 
     Everything held fixed — what we want, what they said, what we derive they want —
     except what we concluded about them last round, and the demo's own proposer offers
-    differently. That is what makes the update role's model worth choosing: until now
-    nothing it produced could reach a decision.
+    differently. That is what makes the update role's model worth choosing: what it
+    produces reaches a decision.
     """
     _set_up(table, believed="hold_firm")
     _concluded(table, about_them="hold_firm")

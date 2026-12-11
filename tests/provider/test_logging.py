@@ -115,10 +115,10 @@ def test_a_streamed_call_is_logged_once_it_has_closed(rig: Rig, caplog: LogCaptu
 
 def test_a_stream_that_fails_to_open_is_logged(rig: Rig, caplog: LogCaptureFixture):
     """
-    Review finding: only the caller's use of an open stream was covered.
+    Not only the caller's use of an open stream: opening it is a call too.
 
     A strict replay that misses raises while the stream is being *opened*, before there
-    is anything to use -- and that call left no record at all. The provider was never
+    is anything to use, and that call still leaves a record. The provider was never
     asked, so the record is not a provider failure.
     """
     replay = ReplayPins.from_events([], rig.types, on_miss="strict")
@@ -135,7 +135,7 @@ def test_a_stream_that_fails_to_open_is_logged(rig: Rig, caplog: LogCaptureFixtu
 def test_a_miss_raised_while_a_drawn_stream_is_open_is_a_failure(
     rig: Rig, caplog: LogCaptureFixture
 ):
-    """Review finding: the stream was drawn, so a miss raised in its body is a failure."""
+    """The stream was drawn, so a miss raised in its body is a failure."""
     model = PinnedModel(CountedStream(["Lisbon"]).model(), rig.ledger)
     inner = PinMiss(Divergence(missed_key="inner", kind="tool:inner", after_hits=0))
 
@@ -184,7 +184,7 @@ def test_a_record_mode_miss_is_not_a_warning(rig: Rig, caplog: LogCaptureFixture
 
 
 def test_a_failed_tool_is_a_warning(rig: Rig, caplog: LogCaptureFixture):
-    """Review finding: a tool that raised left no record, though a failed call should."""
+    """A tool that raises leaves a record, as any failed call does."""
 
     def fetch(url: str) -> str:
         raise ConnectionError("archive unreachable")
@@ -212,7 +212,7 @@ def test_a_tool_a_strict_replay_missed_is_not_a_failure(rig: Rig, caplog: LogCap
 
 
 def test_a_tool_whose_own_body_missed_is_a_failure(rig: Rig, caplog: LogCaptureFixture):
-    """Review finding: a miss from inside the tool means the tool ran, so it failed."""
+    """A miss from inside the tool means the tool ran, so it failed."""
 
     def fetch(url: str) -> str:
         raise PinMiss(Divergence(missed_key="inner", kind="tool:inner", after_hits=0))

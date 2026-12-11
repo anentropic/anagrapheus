@@ -24,10 +24,9 @@ def _positions(table: Table, clause: str = "fisheries") -> tuple[uuid.UUID, uuid
     One clause, and the UK's three positions on it: wanted, said, and assumed.
 
     The first two are stored, first-order and the UK's own. **The third is not stored
-    at all** — since M8 it is derived from what the EU believes the UK let slip, because
-    nested belief is never stored. So the setup that used to be a third `table.believe`
-    is now an event plus an access-belief, which is the whole difference that makes to a
-    consumer.
+    at all**: it is derived from what the EU believes the UK let slip, because nested
+    belief is never stored. So the setup for it is an event plus an access-belief rather
+    than a third `table.believe`.
     """
     fisheries = table.table_clause(clause)
     uk = table.seats["uk"]

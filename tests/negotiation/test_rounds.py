@@ -153,10 +153,9 @@ def test_an_offer_on_another_clause_is_refused(table: Table):
     """
     ``offer.clause`` is checked against the clause being negotiated.
 
-    Review finding. It was ignored entirely: the event and the belief took the round's
-    clause, so a model proposing on something else had its answer filed under this one
-    and the returned ``Offer`` disagreed with the ``PositionStated`` written for it.
-    Nothing compared them, so nothing failed.
+    Unchecked, the event and the belief take the round's clause, so a model proposing on
+    something else has its answer filed under this one and the returned ``Offer``
+    disagrees with the ``PositionStated`` written for it, with nothing to notice.
     """
     _opened(table)
     table.table_clause("quotas")
@@ -173,21 +172,18 @@ def test_a_conclusion_cites_a_real_event(table: Table):
     """
     A belief's ``source_event_id`` names an event that is actually in the log.
 
-    Review finding: ``record_reading``'s premise used to be optional and the fallback
-    minted a bare ``uuid7()``. :mod:`anagrapheus.beliefs.writer` is explicit that the
-    envelope id is the handle worth supplying — it makes "which event caused this
+    A fallback that minted a bare ``uuid7()`` for a missing premise would break this.
+    :mod:`anagrapheus.beliefs.writer` is explicit that the envelope id is the handle
+    worth supplying — it makes "which event caused this
     belief" answerable, and because doxastica orders states by ``source_event_id`` in
     UUID7 byte order it makes the as-of cut agree with the log's own order. A phantom
     id answers with an event that never happened and sorts wherever it lands.
 
-    **This test does not kill that mutant, and saying so is the point.** Restoring the
-    optional parameter and the fallback leaves the whole suite green, because the round
-    loop always passed a premise and the phantom path was only ever reachable by a
-    caller that did not yet exist. So the fix is not this assertion — it is making the
-    parameter required, which puts the bad call out of reach of the type system rather
-    than merely out of reach of the tests. What this asserts is the *invariant* the fix
-    protects, over every belief the round writes, which is worth having on its own and
-    is the thing a future caller would break.
+    **This test does not catch that fallback on its own.** The round loop always passes
+    a premise, so the phantom path is reachable only by some other caller. What keeps it
+    out is that the premise parameter is required, which the type checker enforces. What
+    this asserts is the *invariant* that requirement protects, over every belief the
+    round writes, and it is the thing a future caller would break.
     """
     _opened(table)
     ledger = PinLedger(table.store, table.types)
@@ -205,10 +201,10 @@ def test_no_conclusion_is_written_when_another_party_output_is_invalid(table: Ta
     """
     A round validates every party's output before writing any of it.
 
-    Review finding. Recording inside the loop left the first party's conclusion
-    persisted when the second's was rejected — and the round never closed, so the log
-    said something had happened that had not. A half-written round is worse than a
-    rejected one.
+    Recording inside the loop would leave the first party's conclusion persisted when the
+    second's is rejected, and the round would never close, so the log would say
+    something had happened that had not. A half-written round is worse than a rejected
+    one.
 
     Since the validator sends a misnamed party back to the model, a model has to stay
     wrong through the retry to get here; the round then fails on the retry limit, and
@@ -344,11 +340,9 @@ def test_a_conclusion_lands_in_the_concluding_party_own_scope(table: Table):
     counterpart's private beliefs, which makes every subsequent ``misreading`` and
     ``own_gap`` a measurement of something the EU put there itself.
 
-    **Written because that mutant survived the entire suite.** Swapping ``held(party)``
-    for ``held(reading.about)`` left 338 tests green, including the M8 acceptance test
-    with its four rounds and its second-order assertions. It is the fourth time in this
-    example that a load-bearing claim turned out to have nothing holding it, and the shape
-    is always the same: the claim is stated in a docstring and asserted nowhere.
+    Nothing else in the suite tells the two apart: swapping ``held(party)`` for
+    ``held(reading.about)`` passes every other test, the four-round acceptance test and
+    its second-order assertions included.
     """
     _opened(table)
     premise = record_offer(
@@ -410,11 +404,11 @@ def test_an_offer_is_said_in_the_room_and_the_belief_cites_it(table: Table):
     """
     The ``stated`` belief was caused by the ``PositionStated`` it records.
 
-    M7 wrote it against a bare ``uuid7()`` naming nothing, which reads identically and
-    leaves the log with no record that anything was said — so a derived model, which
-    can only gate on events, had nothing to gate on. Now that beliefs are folded from the
-    log, the state's own source is the belief event the fold read it from, and the
-    ``PositionStated`` is that event's cause.
+    Writing it against a bare ``uuid7()`` naming nothing reads identically and leaves the
+    log with no record that anything was said, so a derived model, which can only gate on
+    events, has nothing to gate on. Beliefs are folded from the log, so the state's own
+    source is the belief event the fold read it from, and the ``PositionStated`` is that
+    event's cause.
     """
     _opened(table)
     state = record_offer(
@@ -436,8 +430,8 @@ def test_a_round_closes_a_chronicle_unit(tmp_path: Path):
     """
     ``RoundClosed`` is the boundary, so one round consolidates to one section.
 
-    M7 defined the event and never emitted it; the chronicle fold had no consumer at all.
-    Both halves of the reopened M7.3 land here.
+    The round loop has to emit the event, and the chronicle fold has to consume it: a
+    boundary event nothing emits leaves the chronicle empty without an error.
     """
     summary = RoundSummary(scripted())
     table = Table.open(tmp_path / "rounds.db", "eu", "uk", summarize=summary)
@@ -498,16 +492,15 @@ def test_the_chronicle_never_carries_a_private_event_to_a_party(tmp_path: Path):
     """
     A shared projection cannot describe a private event, because everyone reads it.
 
-    **Review finding, and the worst kind this PR could have had**: the chronicle was
-    rendered from the omniscient log and appended to *both* agents' prompts, so from
-    round two the UK's own brief read *"uk let slip they would concede, overheard by
-    eu"* — the exact truth its access-belief denies, and the one thing
+    A chronicle rendered from the omniscient log and appended to *both* agents' prompts
+    would, from round two, give the UK a brief reading *"uk let slip they would concede,
+    overheard by eu"*: the exact truth its access-belief denies, and the one thing
     :class:`~examples.negotiation.view.PartyView` raises rather than answer.
 
-    The rule that a party models others only from its own beliefs held on the belief path
-    and was broken one layer below it, in the prompt. The scripted counterpart masked it
-    completely: it reads the belief lines and ignores the prose, so every test passed
-    while a live model was being handed the answer.
+    The rule that a party models others only from its own beliefs would then hold on the
+    belief path and break one layer below it, in the prompt. The scripted counterpart
+    cannot show it: it reads the belief lines and ignores the prose, so every other test
+    passes while a live model is handed the answer.
 
     The fix is a constraint on what may enter a *shared* generative projection at all.
     There is no vantage point from which one chronicle can summarize a private event

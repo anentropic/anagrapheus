@@ -32,6 +32,7 @@ CITATION = re.compile(
     r"|\bNVM \d+:\d+"  # a line in an upstream design document
     r"|_design/"  # a path into the design notes
     r"|\b(?:PROPOSED|RATIFIED)\b"  # a ruling's status
+    r"|\b[Rr]eview finding"  # how the test came to exist, rather than what it checks
 )
 
 type Docstring = tuple[int, str]

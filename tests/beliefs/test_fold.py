@@ -289,8 +289,8 @@ def test_straight_through_equals_interrupted_equals_rebuilt(
     """
     Fold-replay is an invariant: same log, same beliefs and same index, however folded.
 
-    The M1 and M2 property, applied now to what is *believed* and not only to which ids
-    were minted — the gap that folding beliefs from the log closed. ``state_id`` aside,
+    The timeline and identity property, applied to what is *believed* and not only to
+    which ids were minted. ``state_id`` aside,
     which doxastica mints, every revision, value, status and stance comes back.
     """
     predicates = build_predicates()

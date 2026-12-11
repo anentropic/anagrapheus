@@ -136,9 +136,9 @@ def test_equal_events_write_the_same_bytes_whatever_order_their_keys_arrived_in(
 
     A pinned result is whatever the draw returned -- a provider's response, with its
     keys in whatever order that provider's client produced them. Two equal results built
-    in a different order are the same draw. An earlier version of this test wrote the
-    same events twice and compared, which passes without sorting at all, because one
-    writer's order is always its own; it constrained nothing.
+    in a different order are the same draw. Writing the same events twice and comparing
+    would pass without sorting at all, because one writer's order is always its own, so
+    the payload is reordered here.
     """
     events, _ = _drawn(tmp_path, types)
     pin = next(pin_events(events))

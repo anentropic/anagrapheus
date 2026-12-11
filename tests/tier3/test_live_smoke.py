@@ -98,9 +98,9 @@ ROUTES = (
         # re-run. If it passes there, the router's pick was the cause. The whole tier
         # is a few thousand tokens.
         default_model="openrouter:openrouter/free",
-        # `OpenRouterModel`, which subclasses `OpenAIChatModel`. An earlier draft said
-        # `OpenAIChatModel` -- true of a model built by hand over `OpenRouterProvider`,
-        # not of what `infer_model` builds -- and the assertion below caught it.
+        # `OpenRouterModel`, which subclasses `OpenAIChatModel`. Not `OpenAIChatModel`:
+        # that is true of a model built by hand over `OpenRouterProvider`, not of what
+        # `infer_model` builds.
         parses_with="OpenRouterModel",
     ),
 )

@@ -116,10 +116,10 @@ def test_streaming_is_pinned_rather_than_refused_or_passed_through(rig: Rig):
     The two wrong answers, ruled out together.
 
     Passing a stream through unpinned would put a live unrecorded draw inside a run that
-    believes every draw is pinned. Refusing it — which this library did until M5 — kept
-    that honest but made the whole streaming surface unusable, including
-    ``run_stream_events`` and an ``event_stream_handler`` on an ordinary ``run()``,
-    since all three route through ``request_stream``. Neither is needed: the stream is
+    believes every draw is pinned. Refusing it would keep that honest but make the whole
+    streaming surface unusable, including ``run_stream_events`` and an
+    ``event_stream_handler`` on an ordinary ``run()``, since all three route through
+    ``request_stream``. Neither is needed: the stream is
     opened once and replayed from what it accumulated.
     """
     counted = CountedStream(["Lis", "bon"])
