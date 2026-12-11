@@ -295,3 +295,17 @@ def test_a_load_that_would_fork_lands_nothing(rig: Rig):
         rig.chronicle.load(incoming)
 
     assert [a.section_id for a in rig.anchors.all()] == ["1-2"]
+
+
+@pytest.mark.parametrize(
+    "pins",
+    [(), ("",), ("p1:two\nlines:abc",), ("p1:a:1", "", "p1:b:2")],
+    ids=["none", "one-blank", "newline-in-kind", "blank-between"],
+)
+def test_the_store_keeps_a_sections_pins_exactly(rig: Rig, pins: tuple[str, ...]):
+    """A pin key's kind is caller text, so no separator character is safe to join on."""
+    rig.chronicle.append(Section(Anchor("1-2", 1, 2, 2, None), "by hand", pins))
+
+    stored = rig.prose.section("1-2")
+    assert stored is not None
+    assert stored.pins == pins
