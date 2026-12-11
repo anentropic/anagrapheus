@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelRequest
 from pydantic_ai.models import ModelRequestParameters
 
-from anagrapheus.provider import PinnedModel, pinned_tool
+from anagrapheus.provider import CallDetail, PinnedModel, pinned_tool
 from anagrapheus.timeline import ReplayPins
 from anagrapheus.timeline.replay import Divergence, PinMiss
 
@@ -59,8 +59,9 @@ def test_at_debug_a_call_carries_its_conversation(rig: Rig, caplog: LogCaptureFi
         agent.run_sync("where?")
 
     (record,) = _calls(caplog)
-    detail = record.__dict__["detail"]
+    detail = cast("CallDetail", record.__dict__["detail"])
     assert detail["drawn"] is True
+    assert set(detail) == CallDetail.__required_keys__, "the declared shape is the shape"
     assert detail["request"][-1]["parts"][-1] == {"part_kind": "user-prompt", "content": "where?"}
     assert detail["response"]["parts"] == [{"part_kind": "text", "content": "Lisbon"}]
 

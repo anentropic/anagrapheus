@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 import time
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from pydantic import TypeAdapter
 from pydantic_ai.messages import ModelResponse
@@ -44,12 +44,55 @@ if TYPE_CHECKING:
     from anagrapheus.timeline._canonical import Json
     from anagrapheus.timeline.pins import PinKey, PinResolver
 
-__all__ = ["PIN_KIND", "PinnedModel"]
+__all__ = ["PIN_KIND", "CallDetail", "CallUsage", "PinnedModel", "ShownMessage"]
 
 #: The pin kind every model request is recorded under.
 PIN_KIND = "model_call"
 
 _RESPONSE = TypeAdapter(ModelResponse)
+
+
+class CallUsage(TypedDict):
+    """The tokens one call spent, as the provider reported them."""
+
+    input_tokens: int
+    output_tokens: int
+
+
+class ShownMessage(TypedDict):
+    """
+    One message reduced to what a reader wants to see.
+
+    ``parts`` holds each part's ``part_kind`` and whichever of ``content``,
+    ``tool_name`` and ``args`` it has.
+    """
+
+    kind: str
+    parts: list[Json]
+
+
+class CallDetail(TypedDict):
+    """
+    What a pinned model call's DEBUG log record carries as ``detail``.
+
+    For a log handler that shows the conversation: read it with
+    ``getattr(record, "detail", None)``. Every value is JSON-shaped, so a handler can
+    forward it as it is. Only DEBUG records carry it, since building it serializes the
+    whole conversation.
+    """
+
+    model: str
+    kind: str
+    key: str
+    #: Whether the provider was called, rather than the answer reused from a pin.
+    drawn: bool
+    seconds: float
+    usage: CallUsage
+    tools: list[str]
+    output_tools: list[str]
+    request: list[ShownMessage]
+    response: ShownMessage
+
 
 _log = logging.getLogger(__name__)
 
@@ -246,7 +289,7 @@ class _Call:
     ``drawn`` is set by the effect itself, which is the only reliable witness: the
     resolver decides whether to draw and does not say which it chose, and a reused pin
     and a fresh draw return the same type. The DEBUG record carries the conversation and
-    the answer as ``detail`` -- structured, for a handler that wants to show them -- and
+    the answer as ``detail``, a :class:`CallDetail`, for a handler that wants to show them, and
     is built only when something is listening at that level, since it serializes the
     whole conversation.
     """
@@ -296,7 +339,7 @@ class _Call:
             error,
         )
 
-    def _detail(self, seconds: float, response: ModelResponse) -> dict[str, Json]:
+    def _detail(self, seconds: float, response: ModelResponse) -> CallDetail:
         params = self.parameters
         return {
             "model": self.model.model_id,
@@ -319,7 +362,7 @@ class _Call:
 _SHOWN = ("part_kind", "content", "tool_name", "args")
 
 
-def _message(message: ModelMessage) -> Json:
+def _message(message: ModelMessage) -> ShownMessage:
     """One message as its parts' readable content, for a log handler to render."""
     parts: list[Json] = []
     for part in message.parts:
