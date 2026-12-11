@@ -12,6 +12,7 @@ from anagrapheus.timeline.envelope import DomainEvent, Envelope, PendingEvent, S
 from anagrapheus.timeline.errors import (
     ConcurrencyError,
     DuplicateEventType,
+    PinInFlight,
     TimelineError,
     UnknownEventType,
     UpcastGap,
@@ -75,6 +76,7 @@ __all__ = [
     "Json",
     "LedgerStore",
     "PendingEvent",
+    "PinInFlight",
     "PinLedger",
     "PinMiss",
     "PinPromoted",

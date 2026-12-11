@@ -21,7 +21,7 @@ from anagrapheus.timeline import (
     SQLiteEventStore,
     register_builtin_events,
 )
-from anagrapheus.timeline.errors import TimelineError
+from anagrapheus.timeline.errors import PinInFlight
 from anagrapheus.timeline.pins import pin_key
 
 if TYPE_CHECKING:
@@ -204,7 +204,7 @@ def test_a_synchronous_resolve_refuses_a_key_being_drawn(
             resolver.resolve_async(KEY, kind="test", effect=effect, interpret=lambda r: r)
         )
         await asyncio.sleep(0)  # the awaited draw is now in flight
-        with pytest.raises(TimelineError, match="resolve_async"):
+        with pytest.raises(PinInFlight, match="resolve_async"):
             resolver.resolve(KEY, kind="test", effect=sync_effect, interpret=lambda r: r)
         release.set()
         return await task

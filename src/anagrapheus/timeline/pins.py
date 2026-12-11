@@ -31,6 +31,7 @@ from pydantic import JsonValue
 
 from anagrapheus.timeline._canonical import Json, concrete_json, sha256_hex
 from anagrapheus.timeline.envelope import DomainEvent
+from anagrapheus.timeline.errors import PinInFlight
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
 from anagrapheus.timeline.store import ScratchRow
 
@@ -195,6 +196,14 @@ def is_bookkeeping(envelope: Envelope) -> bool:
     return (envelope.namespace, envelope.type) in _BOOKKEEPING
 
 
+def _in_flight(key: PinKey) -> str:
+    """The message for :class:`PinInFlight`: what happened, and what to call instead."""
+    return (
+        f"{key} is being drawn by an awaited call; a synchronous resolve cannot wait "
+        "for it, so resolve it with resolve_async"
+    )
+
+
 class PinLedger:
     """
     The live resolver for one unit of work.
@@ -266,7 +275,13 @@ class PinLedger:
         The raw result is drawn (or fetched from the scratch) and handed only to the
         ``interpret`` passed in with the draw. A retry with the same key reuses; a
         materially different call is a different key and draws fresh.
+
+        Raises:
+            PinInFlight: an awaited draw holds ``key`` right now, so a pin may be about to
+                exist and this call cannot wait for it.
         """
+        if key in self._inflight:
+            raise PinInFlight(_in_flight(key))
         found, pinned = self._reuse(key)
         raw = cast("R", pinned) if found else self._record(key, kind, effect())
         return interpret(raw)

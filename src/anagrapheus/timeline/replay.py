@@ -26,8 +26,8 @@ from pydantic import BaseModel
 
 from anagrapheus.timeline._canonical import Json, concrete_json
 from anagrapheus.timeline.envelope import DomainEvent, StoredEvent
-from anagrapheus.timeline.errors import TimelineError, UpcastGap
-from anagrapheus.timeline.pins import PinKey, PinPromoted
+from anagrapheus.timeline.errors import PinInFlight, TimelineError, UpcastGap
+from anagrapheus.timeline.pins import PinKey, PinPromoted, _in_flight
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
 
 if TYPE_CHECKING:
@@ -198,7 +198,13 @@ class ReplayPins:
         :class:`PinMiss` must not turn later misses into silent live draws. Record
         mode marks the first miss, then draws through the ``into`` ledger, so replayed
         and fresh keys alike keep reuse-under-retry semantics and reach its scratch.
+
+        Raises:
+            PinMiss: strict mode, and ``key`` is not pinned.
+            PinInFlight: an awaited draw holds ``key`` right now, as on the live ledger.
         """
+        if key in self._inflight:
+            raise PinInFlight(_in_flight(key))
         if key in self._pins:
             return interpret(cast("R", self._hit(key, kind)))
         ledger = self._miss(key, kind)
