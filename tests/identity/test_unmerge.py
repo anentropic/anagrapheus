@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import itertools
-import json
 import uuid
 from typing import TYPE_CHECKING
 
@@ -22,6 +21,7 @@ from anagrapheus.identity import (
     unmerge,
 )
 from anagrapheus.identity.fold import FOLD_NAME
+from anagrapheus.identity.trail import MergeIgnoredDetail, UnmergedDetail, UnmergeIgnoredDetail
 
 from .test_fold import snapshot
 
@@ -265,7 +265,9 @@ def test_history_keeps_the_merge_and_records_the_unmerge(rig: Rig):
     assert _kinds(rig, absorbed) == ["established", "aliased", "absorbed", "unmerged"]
     last = rig.registry.history(absorbed)[-1]
     assert last.seq == at
-    assert json.loads(last.detail)["restored"] == ["acme-old", "acme-uk"]
+    assert last.detail == UnmergedDetail(
+        kept=kept, absorbed=absorbed, merged_seq=4, restored=("acme-old", "acme-uk")
+    )
 
 
 def test_an_unmerge_matching_no_merge_is_a_recorded_no_op(rig: Rig):
@@ -284,7 +286,9 @@ def test_an_unmerge_matching_no_merge_is_a_recorded_no_op(rig: Rig):
     assert rig.store.read_position(FOLD_NAME) == at
     assert _kinds(rig, a) == ["established", "unmerge_ignored"]
     assert _kinds(rig, b) == ["established", "unmerge_ignored"]
-    assert json.loads(rig.registry.history(b)[-1].detail)["merged_into"] is None
+    assert rig.registry.history(b)[-1].detail == UnmergeIgnoredDetail(
+        kept=a, absorbed=b, merged_into=None
+    )
     after = snapshot(rig.store.connection)
     assert after["identity_entities"] == before["identity_entities"]
     assert after["identity_aliases"] == before["identity_aliases"]
@@ -461,7 +465,9 @@ def test_a_second_merge_of_an_absorbed_entity_is_a_recorded_no_op(rig: Rig):
     assert rig.registry.resolve("acme-uk").sole() == kept
     assert _kinds(rig, absorbed)[-1] == "merge_ignored"
     assert _kinds(rig, other)[-1] == "merge_ignored"
-    assert json.loads(rig.registry.history(absorbed)[-1].detail)["merged_into"] == str(kept)
+    assert rig.registry.history(absorbed)[-1].detail == MergeIgnoredDetail(
+        kept=other, absorbed=absorbed, merged_into=kept
+    )
     assert rig.registry.history(absorbed)[-1].seq == at
     assert rig.registry.rekeys_since(seq_before) == []
     after = snapshot(rig.store.connection)
@@ -826,7 +832,9 @@ def test_a_merge_of_an_entity_never_established_is_a_recorded_no_op(rig: Rig):
     at = rig.commit(merge(rig.types, kept=kept, absorbed=ghost, identity=rig.registry))
 
     _assert_ignored(rig, at, before, kept)
-    assert json.loads(rig.registry.history(kept)[-1].detail)["absorbed"] == str(ghost)
+    assert rig.registry.history(kept)[-1].detail == MergeIgnoredDetail(
+        kept=kept, absorbed=ghost, unestablished=(ghost,)
+    )
     assert rig.registry.merged_into(ghost) is None
     assert rig.registry.canonical(ghost) == ghost
     _assert_replay_is_idempotent(rig)
@@ -902,7 +910,9 @@ def test_a_merge_into_an_absorbed_survivor_is_a_recorded_no_op(rig: Rig):
     at = rig.commit(rig.types.pending(Merged(kept=a, absorbed=b)))
 
     _assert_ignored(rig, at, before, a, b)
-    assert json.loads(rig.registry.history(b)[-1].detail)["kept_merged_into"] == str(z)
+    assert rig.registry.history(b)[-1].detail == MergeIgnoredDetail(
+        kept=a, absorbed=b, kept_merged_into=z
+    )
     assert rig.registry.canonical(b) == b
     assert rig.registry.resolve("b").sole() == b
     _assert_replay_is_idempotent(rig)

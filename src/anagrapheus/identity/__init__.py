@@ -56,6 +56,20 @@ from anagrapheus.identity.ladder import UNGRADED, Ladder
 from anagrapheus.identity.registry import Candidate, IdentityRegistry, Resolution
 from anagrapheus.identity.sqlite import SQLiteIdentityStore
 from anagrapheus.identity.store import AliasRow, DecisionRow, EntityRow, IdentityStore, RekeyRow
+from anagrapheus.identity.trail import (
+    AbsorbedDetail,
+    AliasedDetail,
+    CarriedAlias,
+    DecisionDetail,
+    DecisionKind,
+    EstablishedDetail,
+    MergedDetail,
+    MergeIgnoredDetail,
+    SplitDetail,
+    SplitFromDetail,
+    UnmergedDetail,
+    UnmergeIgnoredDetail,
+)
 from anagrapheus.identity.vocabulary import (
     IdentityRole,
     IdentityVocabulary,
@@ -64,6 +78,18 @@ from anagrapheus.identity.vocabulary import (
 )
 
 __all__ = [
+    "AbsorbedDetail",
+    "AliasedDetail",
+    "CarriedAlias",
+    "DecisionDetail",
+    "DecisionKind",
+    "EstablishedDetail",
+    "MergedDetail",
+    "MergeIgnoredDetail",
+    "SplitDetail",
+    "SplitFromDetail",
+    "UnmergedDetail",
+    "UnmergeIgnoredDetail",
     "AlreadyMerged",
     "ENTITY_PIN_KIND",
     "FOLD_NAME",

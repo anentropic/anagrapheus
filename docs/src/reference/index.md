@@ -61,6 +61,7 @@ The top-level package adds one function of its own, [`anagrapheus.register_built
 - [`events`](anagrapheus/identity/events.md): the decision events.
 - [`fold`](anagrapheus/identity/fold.md): [`IdentityFold`](anagrapheus/identity/fold.md#anagrapheus.identity.fold.IdentityFold).
 - [`registry`](anagrapheus/identity/registry.md): [`IdentityRegistry`](anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry), including [`rekeys_since`](anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry.rekeys_since).
+- [`trail`](anagrapheus/identity/trail.md): the typed records [`history`](anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry.history) returns as each decision's `detail`, one per kind of decision.
 - [`ladder`](anagrapheus/identity/ladder.md): [`Ladder`](anagrapheus/identity/ladder.md#anagrapheus.identity.ladder.Ladder), your ordered list of stance tokens for how firmly an alias is held, used to rank candidates.
 - [`vocabulary`](anagrapheus/identity/vocabulary.md): [`IdentityVocabulary`](anagrapheus/identity/vocabulary.md#anagrapheus.identity.vocabulary.IdentityVocabulary), which maps your own event types onto the identity decisions.
 - [`store`](anagrapheus/identity/store.md) and [`sqlite`](anagrapheus/identity/sqlite.md): the identity store protocol and [`SQLiteIdentityStore`](anagrapheus/identity/sqlite.md#anagrapheus.identity.sqlite.SQLiteIdentityStore).

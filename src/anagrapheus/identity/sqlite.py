@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 from anagrapheus.identity.errors import OutOfOrderDecision
@@ -18,11 +18,25 @@ from anagrapheus.identity.events import normalize_surface_form
 from anagrapheus.identity.ladder import UNGRADED
 from anagrapheus.identity.migrations import COMPONENT, MIGRATIONS
 from anagrapheus.identity.store import AliasRow, DecisionRow, EntityRow, RekeyRow
+from anagrapheus.identity.trail import (
+    DETAILS,
+    AbsorbedDetail,
+    AliasedDetail,
+    CarriedAlias,
+    EstablishedDetail,
+    MergedDetail,
+    MergeIgnoredDetail,
+    SplitDetail,
+    SplitFromDetail,
+    UnmergedDetail,
+    UnmergeIgnoredDetail,
+)
 from anagrapheus.timeline.migrations import migrate
 
 if TYPE_CHECKING:
     from anagrapheus.identity.events import Aliased, Established, Merged, Split, Unmerged
     from anagrapheus.identity.ladder import Ladder
+    from anagrapheus.identity.trail import DecisionDetail, DecisionKind
 
 __all__ = ["SQLiteIdentityStore"]
 
@@ -81,45 +95,57 @@ class SQLiteIdentityStore:
             return
         self._put_entity(event.entity_id, seq, event.provenance)
         self._record(event.entity_id, event.first_surface_form, event.stance, seq)
-        self._decision(seq, event.entity_id, "established", {"form": event.first_surface_form})
+        self._decision(seq, event.entity_id, EstablishedDetail(form=event.first_surface_form))
 
     def aliased(self, event: Aliased, seq: int) -> None:
         if not self._pending(seq):
             return
         self._record(event.entity_id, event.surface_form, event.stance, seq)
         self._decision(
-            seq,
-            event.entity_id,
-            "aliased",
-            {"form": event.surface_form, "stance": event.stance},
+            seq, event.entity_id, AliasedDetail(form=event.surface_form, stance=event.stance)
         )
 
     def merged(self, event: Merged, seq: int) -> None:
         if not self._pending(seq):
             return
-        detail = {"kept": str(event.kept), "absorbed": str(event.absorbed)}
         absorbed = self.entity(event.absorbed)
         kept = self.entity(event.kept)
         if absorbed is None or kept is None:
             # Nothing established one of the pair at this position, so there is nothing
             # to yield or nothing to yield to. Landing it anyway would emit a re-key
             # for a merge that no unmerge could ever withdraw.
-            pair = ((event.absorbed, absorbed), (event.kept, kept))
-            unknown = [str(entity) for entity, row in pair if row is None]
-            self._ignore_merge(seq, event, {**detail, "unestablished": unknown})
+            found = ((event.absorbed, absorbed), (event.kept, kept))
+            unknown = tuple(entity for entity, row in found if row is None)
+            self._ignore_merge(
+                seq,
+                event,
+                MergeIgnoredDetail(kept=event.kept, absorbed=event.absorbed, unestablished=unknown),
+            )
             return
         if absorbed.merged_into is not None:
             # An entity yields to one survivor at a time. Re-pointing an absorbed
             # entity would leave what its standing merge moved on the first survivor,
             # out of reach of any unmerge, so a merge of one already merged changes
             # nothing.
-            self._ignore_merge(seq, event, {**detail, "merged_into": str(absorbed.merged_into)})
+            self._ignore_merge(
+                seq,
+                event,
+                MergeIgnoredDetail(
+                    kept=event.kept, absorbed=event.absorbed, merged_into=absorbed.merged_into
+                ),
+            )
             return
         if kept.merged_into is not None:
             # The survivor has itself yielded: it names nothing, and what it held now
             # stands on the entity it yielded to. Only that entity can survive a merge,
             # so one into an absorbed entity changes nothing either.
-            self._ignore_merge(seq, event, {**detail, "kept_merged_into": str(kept.merged_into)})
+            self._ignore_merge(
+                seq,
+                event,
+                MergeIgnoredDetail(
+                    kept=event.kept, absorbed=event.absorbed, kept_merged_into=kept.merged_into
+                ),
+            )
             return
         self._conn.execute(
             "UPDATE identity_entities SET merged_into = ?, merged_seq = ? WHERE entity_id = ?",
@@ -127,34 +153,39 @@ class SQLiteIdentityStore:
         )
         # For the audit trail: which of the rows the absorbed entity showed the
         # survivor now shows, and which the survivor already had a row of its own for.
-        moved: list[list[object]] = []
-        shared: list[list[object]] = []
+        moved: list[CarriedAlias] = []
+        shared: list[CarriedAlias] = []
         for row in self.aliases(event.absorbed):
-            entry: list[object] = [row.surface_form, row.stance, row.seq]
+            entry = CarriedAlias(row.surface_form, row.stance, row.seq)
             held = self._shown(event.kept, row.surface_form) is not None
             (shared if held else moved).append(entry)
         self._carry(event.absorbed, event.kept, seq)
         self._rekey(seq, "merge", event.absorbed, event.kept)
         self._decision(
-            seq, event.absorbed, "absorbed", {**detail, "moved": moved, "shared": shared}
+            seq,
+            event.absorbed,
+            AbsorbedDetail(
+                kept=event.kept, absorbed=event.absorbed, moved=tuple(moved), shared=tuple(shared)
+            ),
         )
-        self._decision(seq, event.kept, "merged", detail)
+        self._decision(seq, event.kept, MergedDetail(kept=event.kept, absorbed=event.absorbed))
 
-    def _ignore_merge(self, seq: int, event: Merged, detail: dict[str, object]) -> None:
+    def _ignore_merge(self, seq: int, event: Merged, detail: MergeIgnoredDetail) -> None:
         """Record a merge that changes nothing in the history of both entities it names."""
-        self._decision(seq, event.absorbed, "merge_ignored", detail)
-        self._decision(seq, event.kept, "merge_ignored", detail)
+        self._decision(seq, event.absorbed, detail)
+        self._decision(seq, event.kept, detail)
 
     def unmerged(self, event: Unmerged, seq: int) -> None:
         if not self._pending(seq):
             return
-        detail: dict[str, object] = {"kept": str(event.kept), "absorbed": str(event.absorbed)}
         absorbed = self.entity(event.absorbed)
         if absorbed is None or absorbed.merged_into != event.kept:
             current = None if absorbed is None else absorbed.merged_into
-            detail["merged_into"] = None if current is None else str(current)
-            self._decision(seq, event.absorbed, "unmerge_ignored", detail)
-            self._decision(seq, event.kept, "unmerge_ignored", detail)
+            ignored = UnmergeIgnoredDetail(
+                kept=event.kept, absorbed=event.absorbed, merged_into=current
+            )
+            self._decision(seq, event.absorbed, ignored)
+            self._decision(seq, event.kept, ignored)
             return
         self._conn.execute(
             "UPDATE identity_entities SET merged_into = NULL, merged_seq = NULL "
@@ -170,9 +201,21 @@ class SQLiteIdentityStore:
         holder = self._standing(event.kept)
         self._rekey(seq, "unmerge", holder, holder)
         self._rekey(seq, "unmerge", holder, event.absorbed)
-        detail["merged_seq"] = merged_seq
-        self._decision(seq, event.absorbed, "unmerged", {**detail, "restored": restored})
-        self._decision(seq, event.kept, "unmerged", detail)
+        self._decision(
+            seq,
+            event.absorbed,
+            UnmergedDetail(
+                kept=event.kept,
+                absorbed=event.absorbed,
+                merged_seq=merged_seq,
+                restored=tuple(restored),
+            ),
+        )
+        self._decision(
+            seq,
+            event.kept,
+            UnmergedDetail(kept=event.kept, absorbed=event.absorbed, merged_seq=merged_seq),
+        )
 
     def split(self, event: Split, seq: int) -> None:
         if not self._pending(seq):
@@ -207,17 +250,9 @@ class SQLiteIdentityStore:
                 self._show(event.original, normalized)
                 self._record(assignment.entity_id, normalized, stance, seq)
             self._rekey(seq, "split", event.original, assignment.entity_id)
-            self._decision(
-                seq,
-                assignment.entity_id,
-                "split_from",
-                {"original": str(event.original)},
-            )
+            self._decision(seq, assignment.entity_id, SplitFromDetail(original=event.original))
         self._decision(
-            seq,
-            event.original,
-            "split",
-            {"into": [str(a.entity_id) for a in event.into]},
+            seq, event.original, SplitDetail(into=tuple(a.entity_id for a in event.into))
         )
 
     # ---- claims -------------------------------------------------------------------
@@ -391,10 +426,11 @@ class SQLiteIdentityStore:
             DecisionRow(
                 seq=row["seq"],
                 entity_id=UUID(row["entity_id"]),
-                kind=row["kind"],
-                detail=row["detail"],
+                kind=detail.kind,
+                detail=detail,
             )
             for row in rows
+            for detail in (_detail(row["kind"], row["detail"]),)
         ]
 
     def rekeys_since(self, seq: int) -> list[RekeyRow]:
@@ -497,7 +533,10 @@ class SQLiteIdentityStore:
             (seq, kind, str(from_entity), str(to_entity)),
         )
 
-    def _decision(self, seq: int, entity_id: UUID, kind: str, detail: object) -> None:
+    def _decision(self, seq: int, entity_id: UUID, detail: DecisionDetail) -> None:
+        # Defaults left out, so each kind stores only the fields it set: a merge ignored
+        # for one reason does not also store the other reasons as nulls.
+        stored = detail.model_dump(mode="json", exclude_defaults=True)
         self._conn.execute(
             """
             INSERT INTO identity_decisions (seq, entity_id, kind, detail)
@@ -505,8 +544,13 @@ class SQLiteIdentityStore:
             ON CONFLICT (seq, entity_id) DO UPDATE
                 SET kind = excluded.kind, detail = excluded.detail
             """,
-            (seq, str(entity_id), kind, json.dumps(detail, sort_keys=True)),
+            (seq, str(entity_id), detail.kind, json.dumps(stored, sort_keys=True)),
         )
+
+
+def _detail(kind: str, stored: str) -> DecisionDetail:
+    """Read a stored decision back as the typed record its kind names."""
+    return DETAILS[cast("DecisionKind", kind)].model_validate_json(stored)
 
 
 def _rank(seq: int, path: list[int]) -> tuple[tuple[int, int], ...]:
