@@ -151,7 +151,7 @@ jobs:
             1. Run `prek run --all-files` and `uv run pytest` to see the failures.
             2. Find what changed in the dependency that broke it (its changelog or source in
                .venv), and change this project's code to work with the new version. Follow the
-               conventions in CLAUDE.md.
+               conventions in AGENTS.md.
             3. Do not pin a dependency lower, add an upper bound, skip or loosen a test, or
                silence a type error or deprecation with an ignore comment, unless no other fix
                exists; if you must, say why in the PR comment.
