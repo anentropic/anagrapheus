@@ -131,8 +131,22 @@ jobs:
           name: dist
           path: dist/
 
+      # Publish with uv rather than pypa/gh-action-pypi-publish: that action runs a Docker
+      # image pulled by a mutable tag, which actions.lock can't pin. The signing tool comes
+      # from PyPI at a fixed version, with its dependencies frozen to a date.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+
+      - name: Sign the distributions (PEP 740 attestations)
+        run: >-
+          uvx --exclude-newer 2026-12-13T00:00:00Z --from pypi-attestations==0.0.32
+          pypi-attestations sign dist/*.whl dist/*.tar.gz
+
+      # uv uploads each dist/<file>.publish.attestation alongside its distribution.
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@v1.14.3
+        run: uv publish --trusted-publishing always dist/*.whl dist/*.tar.gz
 
   github-release:
     name: Create GitHub Release
