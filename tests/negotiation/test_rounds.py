@@ -27,7 +27,7 @@ from examples.negotiation.story import CLAUSE, RoundSummary
 from examples.negotiation.table import Table
 from pydantic import ValidationError
 from pydantic_ai.exceptions import UnexpectedModelBehavior
-from pydantic_ai.messages import ModelRequest, ModelResponse, RetryPromptPart, ToolCallPart
+from pydantic_ai.messages import ModelRequest, ModelResponse, ToolCallPart, is_retry
 from pydantic_ai.models.function import FunctionModel
 
 from anagrapheus.chronicle import Anchors
@@ -278,7 +278,7 @@ def test_a_misnamed_clause_is_sent_back_and_the_retry_replays(table: Table):
             for message in messages
             if isinstance(message, ModelRequest)
             for part in message.parts
-            if isinstance(part, RetryPromptPart)
+            if is_retry(part)
         ]
         told.extend(str(part.content) for part in retries)
         named = CLAUSE if retries else "Fisheries: we hold at 60/40"
@@ -585,7 +585,7 @@ def test_a_bottom_line_written_as_a_sentence_is_sent_back(table: Table):
             for message in messages
             if isinstance(message, ModelRequest)
             for part in message.parts
-            if isinstance(part, RetryPromptPart)
+            if is_retry(part)
         ]
         told.extend(str(part.content) for part in retries)
         args = {
