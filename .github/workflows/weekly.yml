@@ -37,7 +37,8 @@ jobs:
   check:
     name: Latest deps compatibility
     # The weekly branch is built from main, so only a run on main may drive it.
-    if: github.ref_name == github.event.repository.default_branch
+    # A scheduled run's payload has no repository object, so compare the ref itself.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -137,8 +138,8 @@ jobs:
           if [ "$others" -eq 0 ]; then
             gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --delete-branch \
               --comment "The [weekly compatibility run]($RUN_URL) passes with the latest dependency versions, so this PR is no longer needed."
-          elif ! gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
-              --jq '.comments[-1].body // ""' | grep -qF "$marker"; then
+          elif [ "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
+              --jq 'any(.comments[].body; contains("<!-- weekly-compat: main passes -->"))')" != true ]; then
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$marker
           The [weekly compatibility run]($RUN_URL) on \`main\` passes with the latest dependency versions. This PR changes more than \`uv.lock\`, so it stays open for a person to merge or close."
           fi
@@ -150,12 +151,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # No cache: check saved one after running the unvetted dependencies.
       - name: Set up uv
         if: needs.check.outputs.passed == 'false'
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          enable-cache: true
-          cache-dependency-glob: "pyproject.toml"
+          enable-cache: false
           python-version: "3.14"
 
       - name: Push the upgraded lockfile and open or update the weekly PR
@@ -211,7 +212,13 @@ jobs:
               | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          git push --force "$origin" "HEAD:refs/heads/$BRANCH"
+          if ! git push --force "$origin" "HEAD:refs/heads/$BRANCH"; then
+            if [ -n "$PR" ]; then
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" \
+                --body "The [weekly run]($RUN_URL) could not push this week's branch. If main changed a workflow file, the app token (without \`workflows\`) may be refused; a person needs to update this branch. $summary"
+            fi
+            exit 1
+          fi
 
           if [ -z "$PR" ]; then
             url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
