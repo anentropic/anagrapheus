@@ -9,9 +9,11 @@ name: Weekly compatibility check
 #   review. A later failing week updates the same branch and PR.
 # - On a pass, an open weekly PR is closed: the latest versions work as they are.
 #
-# Pushes and PRs are made as the GitHub App in BOT_APP_ID / BOT_APP_PRIVATE_KEY so that
-# they start the PR's CI; without the app they fall back to GITHUB_TOKEN, whose pushes
-# start no workflows.
+# The upgraded dependencies are unvetted code, so the tests run on a checkout that keeps no
+# credentials. Writes use a GitHub App token (BOT_APP_ID / BOT_APP_PRIVATE_KEY), minted
+# after the tests and scoped to contents and pull requests, never workflows, so its pushes
+# start the PR's CI; without the app they fall back to GITHUB_TOKEN, whose pushes start no
+# workflows. Claude may commit but not push: the workflow pushes its commits afterwards.
 
 on:
   schedule:
@@ -24,7 +26,6 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
-  issues: write
 
 env:
   BRANCH: deps/weekly-compat
@@ -39,18 +40,11 @@ jobs:
       HAS_APP: ${{ secrets.BOT_APP_PRIVATE_KEY != '' }}
 
     steps:
-      - name: Get app token
-        id: app-token
-        if: env.HAS_APP == 'true'
-        uses: actions/create-github-app-token@v3.4.0
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.2
@@ -79,17 +73,34 @@ jobs:
         if: always()
         run: uv cache prune --ci
 
+      - name: Get app token
+        id: app-token
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Close the weekly PR, which the latest versions no longer need
         if: steps.quality.outcome == 'success' && steps.tests.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          for pr in $(gh pr list --state open --json number,headRefName \
-              --jq '.[] | select(.headRefName | startswith("deps/weekly-compat")) | .number'); do
+          pr=$(gh pr list --state open --head "$BRANCH" --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          [ -n "$pr" ] || exit 0
+          # A PR that holds more than the lockfile has someone's work on it: leave it open.
+          others=$(gh pr view "$pr" --json files --jq '[.files[].path | select(. != "uv.lock")] | length')
+          if [ "$others" -eq 0 ]; then
             gh pr close "$pr" --delete-branch \
               --comment "The [weekly compatibility run]($RUN_URL) passes with the latest dependency versions, so this PR is no longer needed."
-          done
+          else
+            gh pr comment "$pr" \
+              --body "The [weekly compatibility run]($RUN_URL) on \`main\` passes with the latest dependency versions. This PR changes more than \`uv.lock\`, so it stays open for a person to merge or close."
+          fi
 
       - name: Push the upgraded lockfile and open or update the weekly PR
         id: pr
@@ -102,15 +113,46 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH"
+          origin="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          summary="Quality gates: $QUALITY. Tests: $TESTS. Failed run: $RUN_URL"
+          note=""
+
+          # Keep last week's fix: build on the rolling branch when it exists, bring main
+          # into it, and re-lock there, rather than resetting it to main.
+          # Drop what the sync and the gates changed in the working tree.
+          git reset --hard --quiet
+          if git ls-remote --exit-code --heads "$origin" "$BRANCH" > /dev/null; then
+            git fetch --quiet "$origin" "$BRANCH"
+            git checkout -B "$BRANCH" FETCH_HEAD
+            if ! git merge --no-edit origin/main; then
+              if [ "$(git diff --name-only --diff-filter=U)" = "uv.lock" ]; then
+                # Only the lockfile clashed, and it is re-locked below.
+                git checkout --theirs uv.lock
+                git add uv.lock
+                git commit --no-edit
+              else
+                git merge --abort
+                note=" The branch could not take main cleanly, so it is still based on an older main."
+              fi
+            fi
+          else
+            git checkout -B "$BRANCH"
+          fi
+          uv lock --upgrade
           if ! git diff --quiet uv.lock; then
             git add uv.lock
             git commit -m "chore: update uv.lock for weekly compatibility check"
           fi
-          git push --force origin "$BRANCH"
 
-          summary="Quality gates: $QUALITY. Tests: $TESTS. Failed run: $RUN_URL"
-          pr=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // empty')
+          if [ -z "$(git rev-list origin/main..HEAD)" ]; then
+            echo "The latest versions need no lockfile change, so main itself fails: no weekly PR." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          git push "$origin" "HEAD:refs/heads/$BRANCH"
+
+          pr=$(gh pr list --state open --head "$BRANCH" --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -z "$pr" ]; then
             gh pr create --base main --head "$BRANCH" \
               --title "chore: weekly dependency compatibility failure" \
@@ -121,16 +163,13 @@ jobs:
           $summary"
             pr=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number')
           else
-            gh pr comment "$pr" --body "This week's run failed again, and the branch now holds this week's \`uv.lock\`. $summary"
+            gh pr comment "$pr" --body "This week's run failed again, and the branch now holds this week's \`uv.lock\`.$note $summary"
           fi
           echo "number=$pr" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-          # Weekly PRs from before the rolling branch, one per week.
-          for old in $(gh pr list --state open --json number,headRefName \
-              --jq '.[] | select(.headRefName | startswith("deps/weekly-compat-")) | .number'); do
-            gh pr close "$old" --delete-branch --comment "Superseded by #$pr, the rolling weekly compatibility PR."
-          done
-
+      # Claude runs the upgraded dependencies too, so it gets the scoped app token, may
+      # commit but not push, and the next step pushes what it committed.
       - name: Claude fixes the incompatibilities
         if: steps.pr.outputs.number != ''
         uses: anthropics/claude-code-action@v1.0.296
@@ -148,7 +187,8 @@ jobs:
 
             Make the project work with these versions:
 
-            1. Run `prek run --all-files` and `uv run pytest` to see the failures.
+            1. Run `uv sync ${{ env.SYNC_ARGS }}`, then `prek run --all-files` and
+               `uv run pytest` to see the failures.
             2. Find what changed in the dependency that broke it (its changelog or source in
                .venv), and change this project's code to work with the new version. Follow the
                conventions in AGENTS.md.
@@ -157,16 +197,31 @@ jobs:
                exists; if you must, say why in the PR comment.
             4. Keep uv.lock as this week's sync left it, apart from changes your fix needs.
             5. Run `git add -A`, then `prek run --all-files` and `uv run pytest` until both
-               pass, then commit with a conventional-commit message and push to
-               ${{ env.BRANCH }}.
+               pass, then commit with a conventional-commit message. Do not push: the
+               workflow pushes your commits when you finish.
             6. Comment on the PR: what broke, in which dependency version, and what you changed.
-               If you could not fix it, comment with what you found instead and push nothing.
+               If you could not fix it, comment with what you found instead and commit nothing.
           claude_args: |
             --max-turns 80
-            --allowedTools "Read,Edit,Write,Glob,Grep,WebFetch,Bash(uv:*),Bash(prek:*),Bash(git:*),Bash(gh pr comment:*),Bash(gh pr view:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(find:*)"
+            --allowedTools "Read,Edit,Write,Glob,Grep,WebFetch,Bash(uv sync:*),Bash(uv lock:*),Bash(uv run pytest:*),Bash(uv run basedpyright:*),Bash(uv run ruff:*),Bash(prek run:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment:*),Bash(gh pr view:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(find:*)"
+
+      - name: Push Claude's fix
+        id: push
+        if: always() && steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ steps.pr.outputs.head }}
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$BEFORE" ]; then
+            echo "Claude committed nothing."
+            exit 0
+          fi
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       - name: Ask the reviewbot to review the fix
-        if: steps.pr.outputs.number != ''
+        if: always() && steps.push.outputs.pushed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           PR: ${{ steps.pr.outputs.number }}
