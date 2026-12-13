@@ -138,8 +138,8 @@ jobs:
           if [ "$others" -eq 0 ]; then
             gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --delete-branch \
               --comment "The [weekly compatibility run]($RUN_URL) passes with the latest dependency versions, so this PR is no longer needed."
-          elif [ "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
-              --jq 'any(.comments[].body; contains("<!-- weekly-compat: main passes -->"))')" != true ]; then
+          elif ! gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
+              --jq '.comments[].body' | grep -qF "$marker"; then
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$marker
           The [weekly compatibility run]($RUN_URL) on \`main\` passes with the latest dependency versions. This PR changes more than \`uv.lock\`, so it stays open for a person to merge or close."
           fi
