@@ -117,11 +117,16 @@ jobs:
           summary="Quality gates: $QUALITY. Tests: $TESTS. Failed run: $RUN_URL"
           note=""
 
-          # Keep last week's fix: build on the rolling branch when it exists, bring main
-          # into it, and re-lock there, rather than resetting it to main.
           # Drop what the sync and the gates changed in the working tree.
           git reset --hard --quiet
-          if git ls-remote --exit-code --heads "$origin" "$BRANCH" > /dev/null; then
+
+          # Keep last week's fix: while the weekly PR is open, build on its branch, bring
+          # main into it, and re-lock there. A branch left over from a merged or closed PR
+          # is stale, so start afresh from main and replace it.
+          pr=$(gh pr list --state open --head "$BRANCH" --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          force=""
+          if [ -n "$pr" ]; then
             git fetch --quiet "$origin" "$BRANCH"
             git checkout -B "$BRANCH" FETCH_HEAD
             if ! git merge --no-edit origin/main; then
@@ -137,6 +142,7 @@ jobs:
             fi
           else
             git checkout -B "$BRANCH"
+            force="--force"
           fi
           uv lock --upgrade
           if ! git diff --quiet uv.lock; then
@@ -149,10 +155,8 @@ jobs:
               | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          git push "$origin" "HEAD:refs/heads/$BRANCH"
+          git push $force "$origin" "HEAD:refs/heads/$BRANCH"
 
-          pr=$(gh pr list --state open --head "$BRANCH" --json number,isCrossRepository \
-            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -z "$pr" ]; then
             gh pr create --base main --head "$BRANCH" \
               --title "chore: weekly dependency compatibility failure" \
