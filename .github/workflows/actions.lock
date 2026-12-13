@@ -35,6 +35,7 @@ workflows:
     '.github/workflows/weekly.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/create-github-app-token@v3.4.0'
+        - 'anthropics/claude-code-action@v1.0.296'
         - 'astral-sh/setup-uv@v10.4.2'
 dependencies:
     'actions/checkout@v7.0.1':
@@ -79,6 +80,13 @@ dependencies:
         repo_id: 496012378
         uses:
             - 'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
+    'anthropics/claude-code-action@v1.0.296':
+        ref: 'v1.0.296'
+        commit: 'sha1-d305b0f28abc435c6c13fb5a49abec683fbfc74f'
+        owner_id: 76263028
+        repo_id: 986421638
+        uses:
+            - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
     'astral-sh/setup-uv@v10.4.2':
         ref: 'v10.4.2'
         commit: 'sha1-36300bab3f61b84e19f32b6bd26b7897f3c7e951'
@@ -94,6 +102,11 @@ dependencies:
         commit: 'sha1-a9a95522b26fe6403f7bb24031f21fb573d0f5ff'
         owner_id: 24392180
         repo_id: 377964066
+    'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6':
+        ref: 'v2.2.0'
+        commit: 'sha1-0c5077e51419868618aeaa5fe8019c62421857d6'
+        owner_id: 108928776
+        repo_id: 512644635
     'pypa/gh-action-pypi-publish@v1.14.3':
         ref: 'v1.14.3'
         commit: 'sha1-7245906fb61fa33a13554f9d5fb856fe61758086'
