@@ -8,7 +8,7 @@ opaque string). But ranking candidates is genuinely useful, so the application
 declares its own ladder once and the layer orders by it without knowing what any
 rung means.
 
-Why a ladder of tokens rather than a number: NVM retired numeric confidence because a
+Why a ladder of tokens rather than a number: numeric confidence is avoided because a
 scalar invites arithmetic over a quantity nothing defines, and because ranking advice
 and epistemic state must stay separate. An integer column here would reproduce that at
 the library boundary — two consumers could disagree about the direction and granularity

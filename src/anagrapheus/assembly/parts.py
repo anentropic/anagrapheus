@@ -2,8 +2,8 @@
 What a context is made of: parts, each with a register, a rank and its sources.
 
 A part is **structured, never pre-rendered**. The application's renderer turns parts
-into messages, and nothing here decides wording: NVM's position is "structured at
-source, legible at surface", and an experiment that varies only the serialization needs
+into messages, and nothing here decides wording: the rule is "structured at source,
+legible at surface", and an experiment that varies only the serialization needs
 the structure held still while the bytes change.
 
 The register is structure as well, which the demo learned by hand: a chronicle section
@@ -35,7 +35,7 @@ class Register(StrEnum):
     """
     What kind of thing a part is, which is what decides whether it may be shed.
 
-    NVM's three labelled registers plus a fourth for generated prose: prose a model
+    Three labelled registers plus a fourth for generated prose: prose a model
     wrote is advisory however it is worded, and is labelled as such by where it was
     read from.
     """
@@ -72,8 +72,8 @@ class GivenRef:
     """
     A value the application handed in, rather than one a projection produced.
 
-    ``event_id`` names the event it came from when there is one — NVM's
-    ``RenderContract`` is the Thinker's pinned output — and is ``None`` when the value
+    ``event_id`` names the event it came from when there is one, such as
+    a pinned model output the application recorded, and is ``None`` when the value
     was computed in memory by the caller, which a context should then say plainly.
     """
 
@@ -90,8 +90,8 @@ class Part:
     """
     One piece of what a model is shown.
 
-    ``slot`` is the application's name for it (NVM's ``binding``, ``technique``,
-    ``context``…). ``rank`` orders parts within a register for the budget: higher
+    ``slot`` is the application's name for it (for example ``binding``,
+    ``technique``, ``context``). ``rank`` orders parts within a register for the budget: higher
     survives longer. ``sources`` cites what this part was built from; it is checked
     against what the grant actually handed out, so a part cannot cite what it never
     read.

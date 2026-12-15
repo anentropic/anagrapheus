@@ -50,7 +50,7 @@ __all__ = ["BeliefEvents", "RelationalValue"]
 
 #: What a relational belief's value may be: whether the proposition holds, and nothing
 #: else. *How firmly* is a separate axis, and doxastica already has a parameter for it —
-#: putting a grade in the value would merge the two, which NVM's stance ruling forbids
+#: putting a grade in the value would merge the two, which keeping stance separate forbids
 #: and which doxastica's own encoding refuses anyway (values are JSON; ``Stance`` is
 #: not).
 type RelationalValue = bool
