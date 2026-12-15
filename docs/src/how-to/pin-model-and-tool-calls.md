@@ -321,7 +321,7 @@ Count calls, as the examples do. Wrap the model function in a counter (a `Functi
 
 Run with `logging.getLogger("anagrapheus").setLevel(logging.INFO)` and every call is logged as either `drawn` or `reused from pin`, with its key.
 
-To see what each call was shown and what it answered, set the level to `DEBUG`. Each model call's record then also carries a `detail` attribute, a [`CallDetail`][call-detail]: the model id, the pin `kind` and `key`, whether it was `drawn`, the `seconds` it took, its `usage` (a [`CallUsage`][call-usage] with input and output tokens), the `tools` it was offered, and the `request` messages and `response` as [`ShownMessage`][shown-message]s. These are typed dictionaries (`TypedDict`), so read them by key. Every value is JSON-shaped, so a handler can print it or forward it as it is. Read it with `getattr`, since other records do not carry it:
+To see what each call was shown and what it answered, set the level to `DEBUG`. Each model call's record then also carries a `detail` attribute, a [`CallDetail`][call-detail]: the model id, the pin `kind` and `key`, whether it was `drawn`, the `seconds` it took, its `usage` (a [`CallUsage`][call-usage] with input and output tokens), the `tools` and `output_tools` it was offered, and the `request` messages and `response` as [`ShownMessage`][shown-message]s. These are typed dictionaries (`TypedDict`), so read them by key. Every value is JSON-shaped, so a handler can print it or forward it as it is. Read it with `getattr`, since other records do not carry it:
 
 ```python title="show_calls.py"
 import logging
