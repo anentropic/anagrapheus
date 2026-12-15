@@ -17,7 +17,13 @@ def test_import():
 
 def _registered(registry: EventTypeRegistry) -> set[str]:
     types: set[str] = set()
-    for candidate in ("PinPromoted", "PinsAbandoned", "ReplayDiverged", *identity.IdentityRole):
+    for candidate in (
+        "PinPromoted",
+        "PinsAbandoned",
+        "ReplayDiverged",
+        "Forked",
+        *identity.IdentityRole,
+    ):
         name = str(candidate)
         try:
             registry.decode(EventKey(RESERVED_NAMESPACE, name, 1), {})
@@ -38,6 +44,7 @@ def test_top_level_registers_every_subpackages_events():
         "PinPromoted",
         "PinsAbandoned",
         "ReplayDiverged",
+        "Forked",
         "established",
         "aliased",
         "merged",

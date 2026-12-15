@@ -59,7 +59,11 @@ def test_an_application_event_is_not_bookkeeping(types: EventTypeRegistry):
 
 @pytest.mark.parametrize(
     "name",
-    [*(role.value for role in IdentityRole), *(t for _, t in BUILTIN_INTERPRETERS)],
+    [
+        *(role.value for role in IdentityRole),
+        *(t for _, t in BUILTIN_INTERPRETERS),
+        "Forked",
+    ],
 )
 def test_the_rest_of_the_reserved_namespace_is_content(types: EventTypeRegistry, name: str):
     """Library events that record what a run did, such as minted beliefs, are kept."""
