@@ -1,15 +1,15 @@
 # Persona Report
 
-**Generated:** 2026-10-13
+**Generated:** 2026-12-15
 **Audience:** Python developers building long-running, replayable LLM agents (advanced)
-**Scenarios tested:** 5
-**Results:** 3 PASS, 2 PARTIAL, 0 FAIL
+**Scenarios tested:** 6
+**Results:** 6 PASS, 0 PARTIAL, 0 FAIL
 
 ## Summary
 
-For this persona the documentation works well. Every titled code example in the tutorials and how-to guides was extracted and run offline (FunctionModel only, no provider keys), and every one produced the output the page shows. That includes the exact `PinMiss` key prefix in Getting Started and the full negotiation tour output. Each how-to has a "Who decides what" table, the vocabulary is defined at first use, and the troubleshooting sections give the real error messages. The two gaps are at the seams between pages. Building a long-context prompt means joining the chronicle guide and the assembly guide, and the join (`ChronicleSlice(...)` construction, `LogSlice.events(since_seq=...)`) appears only in the reference. Schema evolution promises that "folds always see the current shape", but nothing shows how to write an application's own fold.
+For this persona the documentation now works end to end. The new fork guide is a complete how-to: it turns "after round 2" into a seq (and says why the cut must fall after the round's committed pins), shows `then=`, rebuilds a generative fold on the fork with zero model calls, continues and strictly replays the branch, verifies it, and lists the real error messages. Both PARTIALs from the previous run are fixed: the assembly guide now builds a `ChronicleSlice` + `LogSlice.events(since_seq=...)` grant, and the schema guide now shows an application fold receiving upcast events. What remains is small friction, listed per scenario and under "Minor observations".
 
-Method note: scripts were built only from code on the doc pages, plus signatures and docstrings as the generated reference pages render them. They live in `/tmp/claude-0/-home-claude/a6956881-0812-51e0-b715-5f013d06e67b/scratchpad/persona/`. A scratch copy of the site was built with mkdocs (with a stub `CHANGELOG.md`). Every internal link and anchor from the prose pages into the reference resolves.
+Method note: this run read the documentation only; no code was executed (the evaluator's tools were limited to reading files). Code examples were checked for completeness, internal consistency (imports, seq arithmetic, printed output against the code) and plausibility. S1 to S5 are the scenarios from the 2026-10-13 run, reused unchanged because the page set changed by one page; S6 was added to cover the new fork API. That brings this persona to six scenarios, one over the usual 3-5, to keep the earlier five comparable across runs.
 
 ---
 
@@ -20,14 +20,11 @@ Method note: scripts were built only from code on the doc pages, plus signatures
 ### Navigation Path
 
 1. Started at: README.md
-   - Found: "A complete worked example ... lives in `examples/negotiation/` ... `uv run python -m examples.negotiation`"; link to the documentation.
+   - Found: the `examples/negotiation/` link and `uv run python -m examples.negotiation`, plus the documentation link.
    - Followed: Documentation, then Overview, then "Where to go next", then Tutorials, then "Touring the Negotiation Example".
 2. Navigated to: tutorials/negotiation-example.md
-   - Found: clone/sync setup (says plainly that the example is not in the installed package), Step 1 output, then the `tour.py` script.
-   - Ran `uv run python -m examples.negotiation`: the output matched the page line for line, ending with "replayed 4 rounds on a fresh store in strict mode".
-   - Ran `tour.py` (from the clone root, as instructed): every section matched the page (56 BeliefRevised, 29 PinPromoted, `Counter({'model_call': 28, 'tool_call': 1})`, per-scope counts, four chronicle sections, the six parts with registers, one re-key `Applied(...)`, `divergence: None`).
-   - The "Where each layer lives in the example" table maps every layer to a module. Next steps link to the matching how-tos.
-   - Language fits the persona: scope, predicate, register and re-key are each defined where they first appear.
+   - Unchanged since the previous run, where every step ran and matched. Clone requirement, tour script, expected output and the "where each layer lives" table are all still present.
+   - Next steps still link to the matching how-tos.
 
 ---
 
@@ -37,22 +34,19 @@ Method note: scripts were built only from code on the doc pages, plus signatures
 
 ### Navigation Path
 
-1. Started at: README.md, "First use"
-   - Found: a runnable record-then-replay snippet, the same as the Overview's "A first taste".
-   - Followed: Getting Started tutorial.
+1. Started at: README.md, then Overview "A first taste".
+   - Found: a complete, offline record-then-replay script with output.
+   - Followed: Getting Started.
 2. Navigated to: tutorials/getting-started.md
-   - Ran `summit.py`/`record.py`/`replay.py`/`diverge.py` in a fresh directory. Output matched exactly, including `PinMiss ... 'p1:model_call:6971ba00…' ... after 1 hit(s)` after the documented instruction change.
-   - Followed: Next steps, then "Record a run and replay it offline".
+   - The `PinMiss` example output now shows `p1:model_call:…` instead of a concrete hash prefix, which is more honest for a reader whose key will differ.
+   - Next steps now also offer "Fork a log".
+   - Followed: "Record a run and replay it offline".
 3. Navigated to: how-to/record-and-replay.md
-   - The script ran and printed the documented four lines (`model calls during replay: 0`).
-   - Also checked: the record-mode `announce` snippet (the log ends in `ReplayDiverged`), the string model `PinnedModel("anthropic:claude-haiku-5-5", ...)` with a placeholder key (constructs offline, as the page says), and the claim that `anagrapheus.timeline.register_builtin_events` covers only pins (true).
-   - Followed: Related, then "How to Pin Model and Tool Calls".
+   - Recording, strict replay, real provider with a placeholder key, record-mode branching with `into=`, troubleshooting. The UnknownEventType entry now says that `anagrapheus.timeline.register_builtin_events` covers only pin events and `Forked`.
+   - Followed: "How to Pin Model and Tool Calls".
 4. Navigated to: how-to/pin-model-and-tool-calls.md
-   - `pin_calls.py`, `pin_policy.py` (custom `CallPolicy` routed through a "gateway" that raises if reached), `pin_retry.py` (`draws: 1 | same key: True`, then `PinsAbandoned`, then draw 2) and `pin_stream.py` all matched their comments.
-   - Also checked: the "Resume a unit after a crash" snippet (reopening with `unit_id=` reused the scratch pin: 0 new draws), and the INFO logging (`drawn` / `reused from pin` lines, as described).
-   - The content tabs for default and custom policy, and the collapsible note on what a replayed stream does not reproduce, fit this persona's needs.
-
-Minor, not verdict-affecting: the troubleshooting heading `UnknownEventType: no versions registered for ('anagrapheus', 'established')` is what a reader sees. If the registry lacks identity events, `establish(...)` raises earlier, with `UnknownEventType: model not registered: Established`. Listing both messages would help readers match the error they get.
+   - New: the `TypeError` for a `repr` that names a memory address (warning + troubleshooting), the `PinInFlight` troubleshooting entry, and a DEBUG-level `CallDetail` logging example with its output. All useful for this persona: the `repr` rule explains a class of silent replay misses, and the DEBUG handler answers "what was this call shown?" directly.
+   - Minor friction: the DEBUG section links `CallDetail`, `CallUsage` and `ShownMessage` as if they were classes, but the example reads them by subscript (`detail["kind"]`, `detail["usage"]`) and prints `usage` as a plain dict. One clause saying they are TypedDicts (JSON-shaped dicts) would remove the doubt about attribute vs key access.
 
 ---
 
@@ -64,73 +58,82 @@ Minor, not verdict-affecting: the troubleshooting heading `UnknownEventType: no 
 
 1. Started at: README.md, then Overview, then How-To Guides, then "How to Keep Per-Agent Beliefs as a Fold".
 2. Navigated to: how-to/per-agent-beliefs.md
-   - The five-part `beliefs.py` ran: `{'anagrapheus.beliefs': 3}`, the two held beliefs with stances, one `Disagreement`, and the `BeliefRow` list.
-   - The "Verify it worked" rebuild ran, and the same disagreement came back. `beliefs.check(...)` ran. All four troubleshooting errors (`WrongArity`, `UnknownPredicate`, `OutsideVocabulary`, relational `TypeError`) reproduce with the messages shown.
-   - Followed the warning about reopening an in-memory store: wrote to a file in one process and reopened it in another. The position was 3 and `divergence` was silently `[]` until the documented rebuild, which restored it. The warning is accurate and necessary.
+   - Now names doxastica's two backends (`InMemoryBackend`, `LadybugBackend` with the `doxastica[ladybug]` extra) and what `durable=` does on reopen. This closes the previous run's note about persistent backends.
    - Followed: Related, then "How to Resolve Identity and Re-key Beliefs After a Merge".
 3. Navigated to: how-to/identity-and-rekey.md
-   - The six-part `identity.py` ran: `True True`, the `RekeyRow(... kind='merge' ...)`, the plan line, both scopes re-keyed, and `['established', 'merged']`.
-   - The pinned-mint tip snippet ran verbatim: under `ReplayPins`, `establish` returned the same id with no divergence.
-   - The `MergeCycle` prevention check (`registry.canonical(a) != registry.canonical(b)`) correctly reports a reversed merge as unsafe.
-   - The mermaid flow and the "Who decides what" table make ownership of the apply loop clear.
-
-Minor friction, not verdict-affecting:
-- "After a split, choose the successor" has no code. To try it, `split(types, original, [(new_id, ["name"])])` and `mint_entity_id(...)` had to be found on the reference and Identity explanation pages. The how-to never says where a split product's new id comes from. A short example would close this.
-- Only `MemoryCore(InMemoryBackend())` is shown. For a long-running agent, the reader is not told whether a persistent doxastica backend exists, which would avoid a full rebuild on every open. The Beliefs explanation hints at "external" stores ("only you know what kind of store it is") without naming one.
+   - New: reading the audit trail with typed `detail` records (`MergedDetail`, `AbsorbedDetail`), with code and output; troubleshooting for `MalformedRekeyBatch`, `MergeCycleInBatch` and `OutOfOrderDecision`, each saying the usual cause and the fix.
+   - "After a split, choose the successor" now has a full example, including minting the products' ids through `mint_entity_id` with the run's resolver. This closes the previous run's note.
 
 ---
 
 ## Scenario S4: A long-context prompt with chronicle past and recent offers, granted, budgeted and pinned
 
-**Verdict:** PARTIAL
+**Verdict:** PASS (previously PARTIAL)
 
 ### Navigation Path
 
 1. Started at: README.md, then How-To Guides, "Long contexts".
 2. Navigated to: how-to/chronicle-sections.md
-   - `chronicle.py` ran with the documented output (`consolidated through 3`, section `1-3` with its pin, `recent: 4 ...`, `['1-3']`).
-   - The `GenerativeRebuild` message matches. The replay-pins rebuild returned identical prose with `divergence None`. `export`/`load` carried 1 section. The `asyncio.to_thread` worker snippet works. A second round consolidated with the same objects as section `4-7`.
-   - This page reads recent events through `Brief.tail(...)`, which is not a slice, so it cannot go into a grant. Followed: "label it as generated", then "How to Assemble Prompts".
-3. Navigated to: how-to/assemble-prompts.md
-   - `assemble_prompts.py` ran with the documented output. The `total=80` claim holds (`shed: ['offer']`), and the leak-check assertion passes.
-   - `StaleRead`, `NotGranted`, the grant-reuse `AssemblyError` and `BudgetExceeded` all reproduce with the documented messages. The step 5 `ledger.commit()` really does cause the `StaleRead` the troubleshooting section warns about.
-   - **Gap:** "Put chronicle prose in a prompt" shows a `HistoryGrant` dataclass but never shows how to construct a `ChronicleSlice`. The page also never says how to get only the recent events, the ones after the consolidated past, through a `LogSlice`. Both answers are only on the reference page: `ChronicleSlice(store, *, upto_seq)` and `LogSlice.events(*, since_seq=0)`. With those, the combined EU grant (chronicle past + offers after `anchor.to_seq` + a binding ask) assembled correctly and rendered the `SUMMARISED (advisory prose, not canon):` block.
-
-### Gap Analysis
-
-**Where:** how-to/assemble-prompts.md > "Put chronicle prose in a prompt" (and how-to/chronicle-sections.md > "4. Read recent events and the summarised past")
-**What:** The page set never shows recency plus depth in one grant, even though that is the reason both layers exist. The chronicle guide reads the recent part with `Brief.tail`, which cannot go into a grant. The assembly guide's chronicle snippet omits `ChronicleSlice` construction, and never mentions `LogSlice.events(since_seq=...)`. The page type fits (how-to), but the steps that join the two how-tos are missing.
-**Impact:** An advanced reader gets there through the reference, but has to work out the slice constructors and the since-seq split alone. The second question is how to avoid duplicating events the chronicle already covers.
-**Suggested Fix:** In how-to/assemble-prompts.md, section "Put chronicle prose in a prompt": extend the example to a grant with `past=ChronicleSlice(chronicle, upto_seq=upto)` and `room=LogSlice(reader, upto_seq=upto, admit=...)`. The assembler then reads `grant.room.events(since_seq=<last section's anchor.to_seq>)`, so recent offers are verbatim and older ones arrive as `generated` sections. Also show the rendered output. In how-to/chronicle-sections.md, step 4, add one sentence noting that `Brief` is for inspection, and that a prompt should read the same split through these two slices, with a link to the assembly section.
+   - Step 4 now says plainly that `Brief` and `Brief.tail` are for inspection and are not slices, and links to "Put chronicle prose in a prompt".
+3. Navigated to: how-to/assemble-prompts.md > Put chronicle prose in a prompt
+   - Shows a grant with `past=ChronicleSlice(chronicle, upto_seq=...)` and `room=LogSlice(...)`, reads offers with `events(since_seq=through)` from the last section's `anchor.to_seq`, cites `SectionRef`/`EventRef`, budgets, renders and sends the prompt through `PinnedModel`. The rendered output shows the `SUMMARISED (advisory prose, not canon):` block, and `context.read` shows the split.
+   - The paragraph after the example explains why the split cannot repeat or lose events. The previous gap is closed.
 
 ---
 
 ## Scenario S5: Evolve an event schema while old logs still read, fold and replay
 
-**Verdict:** PARTIAL
+**Verdict:** PASS (previously PARTIAL)
 
 ### Navigation Path
 
 1. Started at: README.md, then How-To Guides, then "How to Evolve Event Schemas with Upcasters".
 2. Navigated to: how-to/evolve-event-schemas.md
-   - `upcast.py` ran with exactly the documented three lines (the stored version stays 1, the reader returns version 2).
-   - `UpcastGap`, `DuplicateEventType` (for both a model and an upcast step) and the reserved-namespace `ValueError` reproduce as documented. `reader.read_raw()` returns upcast dicts. `ReplayPins.from_events(..., upcasts=...)` is accepted.
-   - **Gap 1:** Step 3 says "give the same reader to every Projector, so folds always see the current shape", and "Verify it worked" asks for "a projector over a fresh projection catches up". No page shows how to write an application fold. The Event Log explanation lists the protocol (`name`, `apply(event, txn)`, `fold`), but not what `event` is or whether its payload is already upcast. The answer that `apply` receives a `StoredEvent` came from the `ProjectionFold` reference page. The fold had to be written by trial; it did see upcast v2 payloads (`{'mackerel': 2}`).
-   - **Gap 2 (clarity):** The "Recordings" bullet in step 3 suggests that replaying a recording needs your upcasts after a change like this one. A recording holds only library pin events (`pin_events`), though, so an `OfferMade` upcast never applies to one. The Pinning explanation says the relevant case is a change to the pin event's schema. In this how-to's context, the bullet leaves the reader unsure whether their recordings are at risk.
-
-### Gap Analysis
-
-**Where:** how-to/evolve-event-schemas.md > "3. Read through an EventReader everywhere" and "Verify it worked"; explanation/event-log-and-projections.md > "Folds and projections"
-**What:** The how-to relies on an application projection but shows none. The explanation describes the `ProjectionFold` protocol without saying what `apply` receives. The persona needed how-to steps and found only explanation text plus a reference page.
-**Impact:** The schema change cannot be verified the way the page says to verify it without stepping outside the guide. The recordings bullet also adds doubt about whether committed fixtures still replay.
-**Suggested Fix:** In how-to/evolve-event-schemas.md, section 3: add a short application fold, e.g. a class with `name = "offers_by_stock"`, `fold = "deterministic"` and `apply(self, event: StoredEvent, txn)` reading `event.payload["stock"]`. Run it with `Projector(store, reader, [fold]).catch_up()` and show that the v1 event arrives with `stock`. State that `apply` receives the stored event already upcast. In the same section, reword the Recordings bullet: recordings hold only library pin events, so your own upcasts do not affect them, and `upcasts=` matters when the pin event schema itself changes. In explanation/event-log-and-projections.md, "Folds and projections": say that `apply` receives an upcast `StoredEvent`, and link to the new example.
+   - Step 3 now includes a complete application fold (`OffersByStock`, `name`, `fold = "deterministic"`, `apply(self, event: StoredEvent, txn)`), run through a `Projector`, with output showing the v1 offer counted under `mackerel`. It states that `apply` receives events already upcast.
+   - The Recordings bullet now says that default replay decodes only library pin events, so a change to `OfferMade` cannot break a replay, and that upcasts matter for `promote_as=`/`extract=` types. The previous doubt is resolved.
+3. Checked: explanation/event-log-and-projections.md > Folds and projections now says what `apply` receives and links to the how-to fold.
 
 ---
 
-## Cross-cutting observations (not verdict-affecting)
+## Scenario S6: Fork a recorded negotiation after round 2, rebuild the branch, play a different round 3, and verify the fork
 
-- **Rule 5 in the reference:** the generated reference pages render docstrings that cite internal design IDs. For example, `LogSlice` says "R58's 'every projection declares which classes it folds'" and `Budget` says "(U42)". This persona has never been given those IDs. The prose pages avoid them, as intended.
-- **Reference nav quirk:** the module `anagrapheus.beliefs.index` is generated as `reference/anagrapheus/beliefs/index.md`. With section-index enabled, it becomes the landing page of the "beliefs" section, so clicking "beliefs" in the Reference sidebar opens the `BeliefIndex` module rather than an overview. All links still resolve.
+**Verdict:** PASS
+
+### Navigation Path
+
+1. Started at: README.md
+   - Found: documentation link. No mention of forking (expected; README is short).
+   - Followed: Documentation, then Overview.
+2. Navigated to: index.md
+   - Found: the `anagrapheus.timeline` row now mentions "forking a log with verifiable lineage", but it links to the reference index rather than the guide. "Where to go next" does not name forking.
+   - Followed: How-To Guides tab.
+3. Navigated to: how-to/index.md
+   - Found: "How to Fork a Log and Verify Its Lineage" under "Pinning and replay", with a one-line abstract that matches the goal exactly. (Getting Started's Next steps also links to it.)
+4. Navigated to: how-to/fork-a-log.md
+   - Opening sentence says what a fork is and why ("what if the UK opens at 10% in round 3?"). "Before you start" defines seq, hash, head, fork, cut, lineage, projection, position, pin and replay, and links to the two explanation pages: Rule 5 is met for every never-assume term involved.
+   - "Who decides what" table: where to cut, what `parent` means and which projections to rebuild are the application's; copying, recording lineage and checking are the library's. Clear.
+   - The shared script is complete (imports, event types, summariser, chronicle fold, `play_round`) and self-consistent: four events per round gives `{1: 4, 2: 8, 3: 12}` and six model calls. The annotation explains why the cut is taken after `ledger.commit()`, not at `RoundClosed`. That is the sharp edge an advanced reader would otherwise hit.
+   - Step 1 (`fork(..., through_seq=round_ends[2])`) and the special values `None` and `0` are explained. Step 2 shows `then=` and the all-or-nothing batch; the seq arithmetic (8 copied, `Forked` at 9, `BranchOpened` at 10) checks out.
+   - Step 3 rebuilds the chronicle on the fork through `ReplayPins.from_events(what_if.read(), types)` with `model calls: 0`, and the warning says what happens with a `PinLedger` instead. It states that positions and the source's scratch are not copied.
+   - Step 4 continues round 3 through a ledger on the fork (section `7-12`, explained) and replays the branch strictly with `model calls during replay: 0`. The collapsible "Fork, or replay in record mode?" helps the persona choose between this and `on_miss="record"`.
+   - Step 5: `verify_fork(what_if, parent=talks)`, `lineage`, a fork of a fork (`[(9, 'talks.db'), (15, 'what-if.db')]`, consistent with 14 events before the second fork), and the event-id warning for cross-log indexes.
+   - "Verify it worked" and Troubleshooting cover a non-empty target, an out-of-range cut, `ChainBroken`, `ForkDiverged` (with `in_parent`/`seq`/`expected`/`found`), `ForkSchemeUnknown`, swapped arguments and unregistered `Forked`.
+5. Followed: Related, then explanation/event-log-and-projections.md > Forking a log, and "Every event is chained to the one before".
+   - The chain's limits (tamper-evident, not a signature; cannot see truncation) are explained, and the forking section now matches the how-to on generative folds (ReplayPins vs a fresh ledger). The anchors `#forking-a-log`, `#every-event-is-chained-to-the-one-before`, `#3-rebuild-projections-on-the-fork`, `#continue-past-a-miss-instead-of-stopping` and `#rebuild-only-when-you-mean-it` all match headings on the target pages.
+
+Minor friction, not verdict-affecting:
+- Step 4 says "the branch replays strictly from its own log like any recorded run", but the replay loop re-runs only the offers, not the chronicle summaries. A reader who wants to replay the whole branch has to combine this with step 3. One sentence saying that the summaries replay the same way as step 3 would close it.
+- "Verify it worked" says that a projection rebuilt on the fork matches the source's at the cut, but no snippet compares them. The step 3 output can be compared by eye with the source's sections, which were never printed for `talks`.
+- Troubleshooting headings for `ConcurrencyError`, `ForkOutOfRange` and `ForkSchemeUnknown` are not linked to reference entries (Rule 4), while `ChainBroken` and `ForkDiverged` are. `CHAIN_SCHEME` links to the `chain` module page without an anchor.
+- The `ForkOutOfRange` entry says "how you turned your own position (a turn, a round) into a seq", which reuses "position", the word the page just defined as a projection's seq. "Your own turn or round" would avoid the clash.
+- `ChronicleFork` (a chronicle error about superseded sections, in how-to/chronicle-sections.md) shares the word "fork" with log forks but is unrelated. A reader moving between the two guides may assume a connection. One clause in the chronicle troubleshooting ("unrelated to forking a log") would help.
+
+---
+
+## Minor observations (not verdict-affecting)
+
+- **Discoverability of forking from the Overview:** index.md mentions forking in the `timeline` table row but links only to the reference index, and "Where to go next" does not name the fork guide. Readers reach it through the How-To index or Getting Started's Next steps, which is enough.
+- **Carried over from the previous run:** generated reference pages may still render docstrings that cite internal design IDs; the prose pages avoid them. This was not rechecked, because the reference is generated at build time.
 
 ---
 
@@ -142,10 +145,15 @@ None.
 
 ### PARTIAL Issues (for project author approval)
 
+No revision needed. All scenarios passed.
+
+Optional polish, for the project author's consideration:
+
 | Scenario | Page | Gap | Suggested Fix |
 |----------|------|-----|---------------|
-| S4 | how-to/assemble-prompts.md > Put chronicle prose in a prompt | No `ChronicleSlice(...)` construction shown. No example of recent events (`LogSlice.events(since_seq=...)`) and chronicle past in one grant. Both answers are only in the reference. | In how-to/assemble-prompts.md, section "Put chronicle prose in a prompt": show a grant with `ChronicleSlice(chronicle, upto_seq=upto)` plus a `LogSlice` read from the last section's `anchor.to_seq`, with rendered output. |
-| S4 | how-to/chronicle-sections.md > 4. Read recent events and the summarised past | `Brief.tail` is shown for recent events, but it cannot be put in a grant. | In how-to/chronicle-sections.md, section 4: say that a prompt reads the same split through `ChronicleSlice` + `LogSlice`, and link to the assembly section. |
-| S5 | how-to/evolve-event-schemas.md > 3. Read through an EventReader everywhere / Verify it worked | Relies on an application fold, but none is shown anywhere. What `apply` receives (an upcast `StoredEvent`) appears only in the reference. | In how-to/evolve-event-schemas.md, section 3: add a minimal `ProjectionFold` over `OfferMade`, run through `Projector`, and state that `apply` gets upcast payloads. |
-| S5 | how-to/evolve-event-schemas.md > 3 (Recordings bullet) | Implies your own upcasts matter for recordings, but recordings hold only pin events. | In how-to/evolve-event-schemas.md, section 3: reword the bullet so `upcasts=` is tied to changes in the pin event schema, not your own event types. |
-| S5 | explanation/event-log-and-projections.md > Folds and projections | Protocol listed without the type of `event` or upcast behaviour. | In explanation/event-log-and-projections.md, "Folds and projections": add one sentence on `apply(event: StoredEvent, txn)` receiving upcast payloads, and link to the how-to example. |
+| S6 | how-to/fork-a-log.md > 4. Replay or continue the run on the fork | The strict replay re-runs only offers, yet the text says the branch replays "like any recorded run". | In how-to/fork-a-log.md, section 4: add a sentence that the chronicle's summaries replay the same way, through a `ReplayPins` over the fork's log as in step 3. |
+| S6 | how-to/fork-a-log.md > Troubleshooting | `ConcurrencyError`, `ForkOutOfRange`, `ForkSchemeUnknown` unlinked; `CHAIN_SCHEME` link has no anchor. | In how-to/fork-a-log.md, Troubleshooting: link each exception and `CHAIN_SCHEME` to its reference entry (Rule 4). |
+| S6 | how-to/fork-a-log.md > Troubleshooting > ForkOutOfRange | "your own position (a turn, a round)" clashes with the page's definition of position. | Reword to "how you turned your own turn or round into a seq". |
+| S6 | how-to/chronicle-sections.md > Troubleshooting > ChronicleFork | Name suggests a link to log forks. | Add "This is about the chronicle's sections, not about forking a log." |
+| S6 | index.md > What is in the package / Where to go next | Forking is mentioned but not linked to its guide. | In index.md, "Where to go next": add the fork guide to the How-To bullet's examples, or link "forking a log" in the timeline row to how-to/fork-a-log.md. |
+| S2 | how-to/pin-model-and-tool-calls.md > DEBUG logging section | `CallDetail`/`CallUsage`/`ShownMessage` are linked like classes but read by key. | In how-to/pin-model-and-tool-calls.md, the `CallDetail` paragraph: say they are TypedDicts (plain dicts), so `detail["kind"]`, not `detail.kind`. |

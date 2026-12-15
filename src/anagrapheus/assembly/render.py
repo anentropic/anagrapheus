@@ -25,7 +25,7 @@ def render_labelled(context: Context) -> str:
     Each register under its own heading, in a fixed order, parts in assembly order.
 
     Enough for tests and for a first consumer. The wording is not part of any contract:
-    NVM's "the *structure* of the brief is fixed here, its *rendering* is not" applies.
+    the *structure* of a context is fixed here, its *rendering* is not.
     """
     blocks: list[str] = []
     for register in Register:

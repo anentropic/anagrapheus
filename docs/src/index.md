@@ -104,10 +104,10 @@ The library is six subpackages. Each one is a layer over the same log.
 
 | Subpackage | What it gives you |
 |---|---|
-| [`anagrapheus.timeline`][ref-timeline] | The event log and its SQLite store, the registry of event types, folds and projections, schema upcasting, the pin ledger, replay and recordings. |
+| [`anagrapheus.timeline`][ref-timeline] | The event log and its SQLite store, the hash chain that makes edits to the log detectable, forking a log with verifiable lineage, the registry of event types, folds and projections, schema upcasting, the pin ledger, replay and recordings. |
 | [`anagrapheus.provider`][ref-provider] | [`PinnedModel`][pinned-model] and [`pinned_tool`][pinned-tool], which send model and tool calls through the pin ledger, and the call policy that decides when two calls are the same call. |
 | [`anagrapheus.beliefs`][ref-beliefs] | Per-agent beliefs as a fold over the log, belief ids minted from declared predicates, and an index from entities to the beliefs that mention them. |
-| [`anagrapheus.identity`][ref-identity] | Entity identity as decisions recorded in the log (establish, alias, merge, split), and the re-key rows a merge produces. |
+| [`anagrapheus.identity`][ref-identity] | Entity identity as decisions recorded in the log (establish, alias, merge, unmerge, split), and the re-key rows a merge produces. |
 | [`anagrapheus.chronicle`][ref-chronicle] | Consolidation of past log ranges into sections that cite the range they cover, read as recent events plus older consolidated history. |
 | [`anagrapheus.assembly`][ref-assembly] | Prompt assembly from slices of state that a role was granted, with parts that record the sources they were read from and a budget that never drops a binding part. |
 
@@ -120,7 +120,7 @@ Storage is the standard library's `sqlite3`. One database file can hold every co
 ## Where to go next
 
 - **[Tutorials](tutorials/index.md)**: start with [Getting Started](tutorials/getting-started.md), then [tour the negotiation example](tutorials/negotiation-example.md), which uses every layer.
-- **[How-To Guides](how-to/index.md)**: steps for one task at a time, such as [recording and replaying a run](how-to/record-and-replay.md) or [keeping per-agent beliefs](how-to/per-agent-beliefs.md).
+- **[How-To Guides](how-to/index.md)**: steps for one task at a time, such as [recording and replaying a run](how-to/record-and-replay.md), [forking a log](how-to/fork-a-log.md) or [keeping per-agent beliefs](how-to/per-agent-beliefs.md).
 - **[Explanation](explanation/index.md)**: why the design is the way it is, starting with [how the layers fit together](explanation/architecture.md) and [pinning and replay](explanation/pinning-and-replay.md).
 - **[Reference](reference/index.md)**: the API, generated from the source, one page per module.
 

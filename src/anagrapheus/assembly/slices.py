@@ -2,10 +2,9 @@
 Slices: the only way an assembler reads, and each one remembers what it handed out.
 
 A role is granted the slices it declares and nothing else, so what it cannot read it
-cannot put in a prompt. That is the narrator firewall at runtime: NVM holds the Narrator
-to "contract and continuity window, nothing else" with an import rule, and a slice is
-the same rule one level down, where a role's code may import the belief types for other
-reasons.
+cannot put in a prompt. That is a firewall at runtime: an application can keep a role
+from reading what it must not know with an import rule, and a slice is the same rule one
+level down, where a role's code may import the belief types for other reasons.
 
 **Reading through a slice, not a store, is what makes provenance free.** Every slice
 records each thing it returns, so a context knows its sources without trusting the
@@ -335,8 +334,8 @@ class Given[T]:
     """
     A value handed in by the application, recorded the first time it is read.
 
-    For what a role is shown that no projection produced: the Narrator's contract,
-    which is the Thinker's output, or a line the caller computed in memory.
+    For what a role is shown that no projection produced: a contract one model
+    wrote for another, or a line the caller computed in memory.
     """
 
     def __init__(self, name: str, value: T, *, event_id: UUID | None = None) -> None:

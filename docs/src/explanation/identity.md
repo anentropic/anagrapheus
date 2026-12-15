@@ -45,7 +45,9 @@ A mistaken decision is not deleted. Nothing in the log is ever rewritten, so a c
 
 A split is a different correction. It says one id was covering several things, and mints new ids for them; use it when an entity was never one thing, and an unmerge when two entities should never have been joined.
 
-This matters for audit: [`IdentityRegistry.history(entity_id)`][history] returns every decision that touched an entity, each anchored to its position in the log, so you can always see when and why two names came to be treated as one.
+For audit, [`IdentityRegistry.history(entity_id)`][history] returns every decision that touched an entity, each anchored to its position in the log, so you can always see when and why two names came to be treated as one. Each row carries a `detail` record typed for its kind of decision (a merge's survivor and absorbed entity, and on the absorbed entity's trail the names it moved; an unmerge's restored names; and so on; see [`anagrapheus.identity.trail`][trail]), so the trail reads without parsing anything.
+
+The identity store builds that trail, and the names each merge carried, by applying decisions in log order. A projector guarantees that order. Code that applies decisions to a [`SQLiteIdentityStore`][sqlite-identity-store] directly, out of order, gets [`OutOfOrderDecision`][out-of-order-decision] rather than a trail that misattributes names.
 
 ## Resolving a name returns candidates, not an answer
 
@@ -150,6 +152,9 @@ For the procedure, see [How to Resolve Identity and Re-key Beliefs After a Merge
 [resolve]: ../reference/anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry.resolve
 [canonical]: ../reference/anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry.canonical
 [history]: ../reference/anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry.history
+[trail]: ../reference/anagrapheus/identity/trail.md
+[sqlite-identity-store]: ../reference/anagrapheus/identity/sqlite.md#anagrapheus.identity.sqlite.SQLiteIdentityStore
+[out-of-order-decision]: ../reference/anagrapheus/identity/errors.md#anagrapheus.identity.errors.OutOfOrderDecision
 [surface-forms]: ../reference/anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry.surface_forms
 [rekeys-since]: ../reference/anagrapheus/identity/registry.md#anagrapheus.identity.registry.IdentityRegistry.rekeys_since
 [identity-vocabulary]: ../reference/anagrapheus/identity/vocabulary.md#anagrapheus.identity.vocabulary.IdentityVocabulary

@@ -241,6 +241,26 @@ party:norway:held True wants 12%
 ['established', 'merged']
 ```
 
+Each row of [`history()`][history] is a [`DecisionRow`][decision-row]: the decision's `seq`, its `kind`, and a `detail` record typed for that kind, such as [`MergedDetail`][merged-detail] on the survivor's trail and [`AbsorbedDetail`][absorbed-detail] on the absorbed entity's. Narrow `detail` with `isinstance` to read its fields:
+
+```python title="identity.py (continued)"
+from anagrapheus.identity import AbsorbedDetail, MergedDetail
+
+for row in registry.history(uk):
+    if isinstance(row.detail, MergedDetail):
+        print(row.seq, row.kind, row.detail.absorbed == britain)
+for row in registry.history(britain):
+    if isinstance(row.detail, AbsorbedDetail):
+        print(row.seq, row.kind, [carried.surface_form for carried in row.detail.moved])
+```
+
+```text
+6 merged True
+6 absorbed ['British delegation']
+```
+
+The `kind` always matches the type of `detail`, so the two cannot disagree. [`anagrapheus.identity.trail`][trail] lists a record for every kind.
+
 ## After a split, choose the successor
 
 A [`split`][split] decision carves new entities out of one, and moves the names you assign to each. The original entity survives and keeps every name you did not move. A belief about the original then has one candidate successor per new entity, and `plan.sole()` raises `ValueError` rather than pick one. Which product a belief belongs to depends on what the belief says, so the application must choose.
@@ -413,6 +433,14 @@ Two merges point at each other, directly or through a chain, so no entity is can
 
 A belief id in the index cannot be re-minted by this registry: its predicate is not declared here, or it was minted by a scheme or namespace this code does not know. The error's cause says which. Pass `skip_unrenderable=True` only if you have decided those beliefs do not need re-keying.
 
+### `MalformedRekeyBatch` or `MergeCycleInBatch` from `plan_rekeys`
+
+The re-key rows passed to [`plan_rekeys`][plan-rekeys] have a shape identity never writes. [`MalformedRekeyBatch`][malformed-rekey-batch] names the decision, for example `unmerge at seq 50 from … names no entity other than … itself` or `merge at seq 50 from … names 2 survivors`. [`MergeCycleInBatch`][merge-cycle-in-batch] means the batch's merges lead back to where they started, so there is no last entity to re-key onto. Rows from [`registry.rekeys_since(seq)`][rekeys-since] never take these shapes, so the usual cause is rows built or edited by hand, or rows from two registries mixed into one batch. Pass `plan_rekeys` the rows `rekeys_since` returned, unchanged.
+
+### `OutOfOrderDecision: identity decision at seq … arrived after the one at seq …`
+
+A [`SQLiteIdentityStore`][sqlite-identity-store] was given identity decisions out of log order. The store relies on that order to know which names a merge carried. A projector always folds in log order, so this comes from code that applies decisions to the store directly. Let an [`IdentityFold`][identity-fold] on a [`Projector`][projector] feed the store, as in step 1. Applying a decision that the store has already applied is not an error: it changes nothing. See [`OutOfOrderDecision`][out-of-order-decision].
+
 ## Related
 
 - [How to Keep Per-Agent Beliefs as a Fold](per-agent-beliefs.md): the belief fold this guide builds on.
@@ -435,3 +463,12 @@ A belief id in the index cannot be re-minted by this registry: its predicate is 
 [resolution-sole]: ../reference/anagrapheus/identity/registry.md#anagrapheus.identity.registry.Resolution.sole
 [ladder]: ../reference/anagrapheus/identity/ladder.md#anagrapheus.identity.ladder.Ladder
 [already-merged]: ../reference/anagrapheus/identity/errors.md#anagrapheus.identity.errors.AlreadyMerged
+[decision-row]: ../reference/anagrapheus/identity/store.md#anagrapheus.identity.store.DecisionRow
+[merged-detail]: ../reference/anagrapheus/identity/trail.md#anagrapheus.identity.trail.MergedDetail
+[absorbed-detail]: ../reference/anagrapheus/identity/trail.md#anagrapheus.identity.trail.AbsorbedDetail
+[trail]: ../reference/anagrapheus/identity/trail.md
+[malformed-rekey-batch]: ../reference/anagrapheus/beliefs/errors.md#anagrapheus.beliefs.errors.MalformedRekeyBatch
+[merge-cycle-in-batch]: ../reference/anagrapheus/beliefs/errors.md#anagrapheus.beliefs.errors.MergeCycleInBatch
+[out-of-order-decision]: ../reference/anagrapheus/identity/errors.md#anagrapheus.identity.errors.OutOfOrderDecision
+[sqlite-identity-store]: ../reference/anagrapheus/identity/sqlite.md#anagrapheus.identity.sqlite.SQLiteIdentityStore
+[projector]: ../reference/anagrapheus/timeline/folds.md#anagrapheus.timeline.folds.Projector

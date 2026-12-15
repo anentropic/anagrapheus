@@ -105,6 +105,7 @@ nav:
       - how-to/chronicle-sections.md
       - how-to/assemble-prompts.md
       - how-to/evolve-event-schemas.md
+      - how-to/fork-a-log.md
   - Explanation:
       - explanation/index.md
       - explanation/architecture.md

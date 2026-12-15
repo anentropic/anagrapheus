@@ -5,9 +5,11 @@ An event-sourced log can be branched at any point because everything else is a
 projection of it. :func:`fork` copies a source log's stored events, as stored and
 through a given ``seq``, into an empty target, then appends a :class:`Forked` event
 saying where the copy came from. The source is only read. The target's projections are
-not copied: they rebuild from the copy as they would from any log, and a generative
-fold replays from the pins the copy already holds, so a fork reproduces what the
-source's folds made without calling a model again.
+not copied: they rebuild from the copy as they would from any log. The copy holds the
+source's pins, so a generative fold whose calls draw through a
+:class:`~anagrapheus.timeline.replay.ReplayPins` built from the fork's log reproduces
+what the source's folds made without calling a model; drawing through a fresh
+:class:`~anagrapheus.timeline.pins.PinLedger` calls the model again.
 
 **Why verbatim.** The copy keeps every envelope and raw payload, event ids included,
 so it holds the same hashes as the source (the chain leaves ``seq`` out for this). The

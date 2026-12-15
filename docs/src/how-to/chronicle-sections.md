@@ -367,7 +367,7 @@ The new section keeps the old one's range and unit, and its id carries the gener
 
 Some things to know about re-consolidating:
 
-- **Pass the current section.** A section that is already superseded is refused with [`ChronicleFork`][chronicle-fork] before the summariser is called, because superseding it again would leave two current sections over one range. The message names the section to use instead.
+- **Pass the current section.** A section that is already superseded is refused with [`ChronicleFork`][chronicle-fork] (a fork of the chronicle's sections, unrelated to forking a log) before the summariser is called, because superseding it again would leave two current sections over one range. The message names the section to use instead.
 - **Every call logs a warning.** Later prompts read the new prose, so a run that read the old prose no longer replays against it. The warning is logged through `logging`, on the `anagrapheus.chronicle.reconsolidation` logger, so that this is never silent.
 - **It is outside the replay guarantee.** Nothing in the log records a re-consolidation, so rebuilding the chronicle discards it and returns generation 1. [Carry the chronicle](#carry-the-chronicle-to-a-new-store) to keep it.
 - **From async code, await [`reconsolidate_async`][reconsolidate-async].** It takes the same arguments and accepts either kind of summariser; `reconsolidate` raises `TypeError` for an async one.

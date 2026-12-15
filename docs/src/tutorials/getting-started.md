@@ -231,7 +231,7 @@ python replay.py
 This time it stops with a traceback that ends:
 
 ```text
-anagrapheus.timeline.replay.PinMiss: replay diverged at key 'p1:model_call:6971ba00…' (model_call) after 1 hit(s)
+anagrapheus.timeline.replay.PinMiss: replay diverged at key 'p1:model_call:…' (model_call) after 1 hit(s)
 ```
 
 The EU's request was unchanged, so it was answered from the recording: that is the one hit. The UK's request now carries different instructions, so its key is different, and the recording has no pin for it. Strict replay raises [`PinMiss`][pin-miss] at that point, before the UK model is called.
@@ -337,6 +337,7 @@ You have recorded an agent run and replayed it exactly. You now know how to:
 - [Tour the negotiation example](negotiation-example.md) to see pinning working alongside beliefs, identity, the chronicle and prompt assembly.
 - [Record a run and replay it offline](../how-to/record-and-replay.md) covers the same steps for your own application, with troubleshooting.
 - [Pin model and tool calls](../how-to/pin-model-and-tool-calls.md) adds [`pinned_tool`][pinned-tool] and custom call policies.
+- [Fork a log](../how-to/fork-a-log.md) branches a recorded run at a chosen event, so you can try a different turn from the same starting point.
 - [Pinning and replay](../explanation/pinning-and-replay.md) explains how keys are built and why a miss is reported rather than redrawn.
 
 [registry]: ../reference/anagrapheus/timeline/registry.md#anagrapheus.timeline.registry.EventTypeRegistry

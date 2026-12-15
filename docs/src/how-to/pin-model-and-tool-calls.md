@@ -87,7 +87,7 @@ The run makes two model requests (the tool call, then the answer) and one tool c
 `pinned_tool` keeps the function's signature, so pydantic-ai builds the same tool schema and the model sees no difference. The key is the tool's name and its arguments. A `RunContext` first parameter is left out of the key, because it is filled from the run rather than by the model.
 
 !!! warning "Which tools to pin is your call"
-    Pin a tool that reads the world (a search, a fetch, a database query), so replay sees what the run saw. A pure function needs no pin. Do **not** pin a tool whose point is freshness, such as a clock or a live price, if your replay is meant to see the current value. A pinned tool's result must be JSON-serialisable, because it is what gets recorded. An unserialisable result fails at the draw.
+    Pin a tool that reads the world (a search, a fetch, a database query), so replay sees what the run saw. A pure function needs no pin. Do **not** pin a tool whose point is freshness, such as a clock or a live price, if your replay is meant to see the current value. A pinned tool's arguments must be keyable and its result JSON-serialisable. Arguments JSON cannot hold are keyed by their `repr`, so an argument whose `repr` names a memory address fails before the tool runs. The result is what gets recorded, so an unserialisable result fails at the draw.
 
 ## 3. Decide what "the same call" means
 
@@ -321,6 +321,53 @@ Count calls, as the examples do. Wrap the model function in a counter (a `Functi
 
 Run with `logging.getLogger("anagrapheus").setLevel(logging.INFO)` and every call is logged as either `drawn` or `reused from pin`, with its key.
 
+To see what each call was shown and what it answered, set the level to `DEBUG`. Each model call's record then also carries a `detail` attribute, a [`CallDetail`][call-detail]: the model id, the pin `kind` and `key`, whether it was `drawn`, the `seconds` it took, its `usage` (a [`CallUsage`][call-usage] with input and output tokens), the `tools` and `output_tools` it was offered, and the `request` messages and `response` as [`ShownMessage`][shown-message]s. These are typed dictionaries (`TypedDict`), so read them by key. Every value is JSON-shaped, so a handler can print it or forward it as it is. Read it with `getattr`, since other records do not carry it:
+
+```python title="show_calls.py"
+import logging
+
+from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from anagrapheus import register_builtin_events
+from anagrapheus.provider import PinnedModel
+from anagrapheus.timeline import EventTypeRegistry, PinLedger, SQLiteEventStore
+
+
+def negotiator(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    return ModelResponse(parts=[TextPart("Hold at 5%.")])
+
+
+class ShowCalls(logging.Handler):
+    def emit(self, record: logging.LogRecord) -> None:
+        detail = getattr(record, "detail", None)
+        if detail is None:
+            return
+        print(detail["kind"], "drawn" if detail["drawn"] else "reused", detail["usage"])
+        for message in detail["request"]:
+            print(" ", message["kind"], message["parts"])
+        print(" ", detail["response"]["kind"], detail["response"]["parts"])
+
+
+log = logging.getLogger("anagrapheus")
+log.setLevel(logging.DEBUG)
+log.addHandler(ShowCalls())
+
+types = EventTypeRegistry()
+register_builtin_events(types)
+ledger = PinLedger(SQLiteEventStore(":memory:"), types)
+Agent(PinnedModel(FunctionModel(negotiator), ledger)).run_sync("Norway: respond to the UK.")
+```
+
+```text
+model_call drawn {'input_tokens': 56, 'output_tokens': 4}
+  request [{'part_kind': 'user-prompt', 'content': 'Norway: respond to the UK.'}]
+  response [{'part_kind': 'text', 'content': 'Hold at 5%.'}]
+```
+
+The detail is built only when the logger is enabled for `DEBUG`, because building it serialises the whole conversation.
+
 ## Troubleshooting
 
 ### Every call draws fresh and nothing is reused
@@ -334,6 +381,14 @@ The policy drops something that changes the draw. With the default policy this s
 ### `PinMiss` on replay after renaming a tool
 
 Tool definitions are part of the key, because the set of tools changes what the model can do. Register tools under the same names, and with the same descriptions and argument schemas, as when the run was recorded.
+
+### `TypeError: cannot key a pin on Stock: its repr names its memory address, …`
+
+A tool argument or a model setting holds a value that JSON cannot represent, and its class has no `__repr__` of its own, so its `repr` is something like `<Stock object at 0x7f…>`. A key built from that would differ in every process and miss on every replay, so the library refuses it before anything is drawn. Give the class a `__repr__` that states its value (a dataclass or pydantic model already has one), or pass plain JSON-able data instead.
+
+### `PinInFlight: p1:model_call:… is being drawn by an awaited call; a synchronous resolve cannot wait for it, …`
+
+Your own code called the ledger's synchronous [`resolve`][pin-ledger-resolve] for a key that an awaited draw holds at that moment. [`PinnedModel`][pinned-model] and [`pinned_tool`][pinned-tool] always draw on the awaited paths ([`resolve_async`][pin-ledger-resolve-async], and [`resolve_stream`][pin-ledger-resolve-stream] for streams), so this happens when code of yours resolves the same key synchronously while one of those is running. The sync path cannot wait for the draw to finish, and drawing again would run the effect twice under one key. From async code, call `await ledger.resolve_async(...)` for that key instead. See [`PinInFlight`][pin-in-flight].
 
 ### A `PinsAbandoned` event in the log
 
@@ -357,3 +412,10 @@ This is the audit trail of an abandoned unit of work: its `reason`, and each dis
 [replay-pins]: ../reference/anagrapheus/timeline/replay.md#anagrapheus.timeline.replay.ReplayPins
 [pin-promoted]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinPromoted
 [pins-abandoned]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinsAbandoned
+[pin-in-flight]: ../reference/anagrapheus/timeline/errors.md#anagrapheus.timeline.errors.PinInFlight
+[pin-ledger-resolve]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinLedger.resolve
+[pin-ledger-resolve-async]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinLedger.resolve_async
+[pin-ledger-resolve-stream]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinLedger.resolve_stream
+[call-detail]: ../reference/anagrapheus/provider/model.md#anagrapheus.provider.model.CallDetail
+[call-usage]: ../reference/anagrapheus/provider/model.md#anagrapheus.provider.model.CallUsage
+[shown-message]: ../reference/anagrapheus/provider/model.md#anagrapheus.provider.model.ShownMessage
