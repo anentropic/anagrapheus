@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Final
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from anagrapheus.timeline.chain import CHAIN_SCHEME, ChainBroken, verify_chain
 from anagrapheus.timeline.envelope import DomainEvent, Envelope, PendingEvent
@@ -35,21 +35,19 @@ from anagrapheus.timeline.errors import ConcurrencyError, TimelineError
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
-    from pydantic import JsonValue
-
-    from anagrapheus.timeline.registry import EventTypeRegistry
+    from anagrapheus.timeline.envelope import StoredEvent
     from anagrapheus.timeline.store import EventStore
 
 __all__ = [
     "FORKED",
     "ForkDiverged",
     "ForkOutOfRange",
+    "ForkSchemeUnknown",
     "Forked",
     "fork",
     "lineage",
-    "register_fork_events",
     "verify_fork",
 ]
 
@@ -74,9 +72,22 @@ class Forked(DomainEvent, frozen=True):
     parent_head: str | None
     scheme: str = CHAIN_SCHEME
 
+    @model_validator(mode="after")
+    def _head_iff_copied(self) -> Forked:
+        if (self.parent_head is None) != (self.through_seq == 0):
+            raise ValueError(
+                "parent_head is None exactly when nothing was copied (through_seq 0); "
+                f"got through_seq {self.through_seq} with parent_head {self.parent_head!r}"
+            )
+        return self
+
 
 class ForkOutOfRange(TimelineError):
     """A fork asked for a cut past the end of its source log."""
+
+
+class ForkSchemeUnknown(TimelineError):
+    """A :class:`Forked` recorded its head under a hash scheme this code doesn't compute."""
 
 
 class ForkDiverged(TimelineError):
@@ -107,19 +118,6 @@ class ForkDiverged(TimelineError):
         super().__init__(message)
 
 
-def register_fork_events(registry: EventTypeRegistry) -> None:
-    """Register :class:`Forked` under the reserved namespace."""
-    registry._register(FORKED, Forked)  # noqa: SLF001
-
-
-def _pending_forked(forked: Forked) -> PendingEvent:
-    envelope = Envelope(
-        namespace=FORKED.namespace, type=FORKED.type, schema_version=FORKED.schema_version
-    )
-    payload: dict[str, JsonValue] = forked.model_dump(mode="json")
-    return PendingEvent(envelope=envelope, payload=payload)
-
-
 def fork(
     source: EventStore,
     target: EventStore,
@@ -142,9 +140,11 @@ def fork(
     from nothing in the target, and the source's pin scratch, which is never canon,
     stays where it is.
 
-    Raises :class:`ForkOutOfRange` for a cut past the source's end, and
+    Raises :class:`ForkOutOfRange` for a cut past the source's end,
+    :class:`~anagrapheus.timeline.chain.ChainBroken` when the source's chain is broken
+    within the copy (an exact copy of an edited log would hide the edit), and
     :class:`~anagrapheus.timeline.errors.ConcurrencyError` when ``target`` already
-    holds events. Nothing is written to ``target`` in either case.
+    holds events. Nothing is written to ``target`` in any of these cases.
     """
     if through_seq is not None and through_seq < 0:
         raise ForkOutOfRange(f"a fork cuts at seq 0 or later, not {through_seq}")
@@ -154,15 +154,26 @@ def fork(
         )
     # Raw rows, not upcast ones: the copy is verbatim, so it keeps the source's hashes.
     copied = list(source.read(limit=through_seq))
+    # A copy is only exact if the source is: the target's append rehashes every event,
+    # so an edited source would yield a clean chain that misses the head recorded below.
+    verify_chain(copied)
     cut = copied[-1].seq if copied else 0
     if through_seq is not None and cut != through_seq:
         raise ForkOutOfRange(
             f"the source holds events through seq {cut}, so it can't be cut at {through_seq}"
         )
     forked = Forked(parent=parent, through_seq=cut, parent_head=copied[-1].hash if copied else None)
+    # Built here rather than through a registry, so a fork needs only the two stores:
+    # the copy is raw rows, and Forked's key is fixed by this module.
+    marker = PendingEvent(
+        envelope=Envelope(
+            namespace=FORKED.namespace, type=FORKED.type, schema_version=FORKED.schema_version
+        ),
+        payload=forked.model_dump(mode="json"),
+    )
     batch = [
         *(PendingEvent(envelope=e.envelope, payload=e.payload) for e in copied),
-        _pending_forked(forked),
+        marker,
         *then,
     ]
     target.append(batch, expected_last_seq=0)
@@ -183,8 +194,12 @@ def lineage(store: EventStore) -> tuple[tuple[int, Forked], ...]:
     A fork of a fork holds both: the older one sits inside the copy, and the last one
     names the log this one was copied from. A log that was never forked has none.
     """
+    return _lineage(store.read())
+
+
+def _lineage(events: Iterable[StoredEvent]) -> tuple[tuple[int, Forked], ...]:
     found: list[tuple[int, Forked]] = []
-    for event in store.read():
+    for event in events:
         env = event.envelope
         if (env.namespace, env.type) == (FORKED.namespace, FORKED.type):
             found.append((event.seq, Forked.model_validate(event.payload)))
@@ -202,14 +217,20 @@ def verify_fork(store: EventStore, *, parent: EventStore | None = None) -> tuple
     at the cut. Returns the log's :class:`Forked` events, oldest first.
 
     Raises :class:`~anagrapheus.timeline.chain.ChainBroken` at the first event whose
-    hash is wrong, :class:`ForkDiverged` when a copy or the source disagrees with a
-    recorded head, and :class:`ValueError` when ``parent`` is given for a log that was
+    hash is wrong, :class:`ForkSchemeUnknown` for a head recorded under another hash
+    scheme, :class:`ForkDiverged` when a copy or the source disagrees with a recorded
+    head, and :class:`ValueError` when ``parent`` is given for a log that was
     never forked. Like the chain, this is tamper-evident, not signed.
     """
-    stored = list(store.read())
+    stored = list(store.read())  # one read, so the chain and the lineage are of one log
     verify_chain(stored)
-    forks = lineage(store)
+    forks = _lineage(stored)
     for _, forked in forks:
+        if forked.scheme != CHAIN_SCHEME:
+            raise ForkSchemeUnknown(
+                f"a fork recorded its head under hash scheme {forked.scheme!r}; "
+                f"this code computes {CHAIN_SCHEME!r}"
+            )
         cut = forked.through_seq
         if forked.parent_head is None:
             continue

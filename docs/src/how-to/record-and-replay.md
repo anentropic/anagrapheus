@@ -198,7 +198,7 @@ diverged after 1 hit(s)
 
 ### `UnknownEventType: no versions registered for ('anagrapheus', 'established')`
 
-The registry is missing some library events, here the identity layer's. Register them all with `anagrapheus.register_builtin_events(types)`. The function of the same name in `anagrapheus.timeline` covers only the pin events.
+The registry is missing some library events, here the identity layer's. Register them all with `anagrapheus.register_builtin_events(types)`. The function of the same name in `anagrapheus.timeline` covers only the timeline's own events: the pin events and `Forked`.
 
 The same gap shows up with a different message depending on when it is hit. Reading a log that already holds the event gives the message above. Creating one gives `UnknownEventType: model not registered: Established`, for example when `establish(...)` builds its event with a registry that lacks the identity events. The fix is the same for both.
 

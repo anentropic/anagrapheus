@@ -16,6 +16,7 @@ from anagrapheus.timeline import (
     ForkDiverged,
     Forked,
     ForkOutOfRange,
+    ForkSchemeUnknown,
     SQLiteEventStore,
     UpcastRegistry,
     fork,
@@ -120,6 +121,17 @@ class TestFork:
             fork(source, target, parent="src")
         assert target.last_seq() == 1
 
+    def test_refuses_a_source_whose_chain_is_broken_within_the_copy(
+        self, tmp_path: Path, source: SQLiteEventStore
+    ):
+        """An edited source is not copied: its copy would carry the edit on a clean chain."""
+        source.connection.execute("UPDATE events SET payload = '{\"n\": 42}' WHERE seq = 2")
+        target = _store(tmp_path, "target")
+        with pytest.raises(ChainBroken) as caught:
+            fork(source, target, parent="src", through_seq=3)
+        assert caught.value.seq == 2
+        assert target.last_seq() == 0
+
     def test_the_fork_continues_its_own_chain(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
     ):
@@ -129,6 +141,14 @@ class TestFork:
         target.append([types.pending(StepTaken(n=7))])
         verify_chain(target.read())
         assert _ns(target, types) == [1, 2, 7]
+
+
+class TestForked:
+    @pytest.mark.parametrize(("cut", "head"), [(3, None), (0, "abc")])
+    def test_a_head_exactly_when_something_was_copied(self, cut: int, head: str | None):
+        """A Forked can't claim a cut with no head, or a head with nothing copied."""
+        with pytest.raises(ValueError, match="parent_head"):
+            Forked(parent="src", through_seq=cut, parent_head=head)
 
 
 class TestVerifyFork:
@@ -206,6 +226,19 @@ class TestVerifyFork:
         """Naming a source for a log with no lineage is a caller mistake."""
         with pytest.raises(ValueError, match="never forked"):
             verify_fork(source, parent=_store(tmp_path, "other"))
+
+    def test_a_head_under_another_scheme_is_refused_not_called_tampering(
+        self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
+    ):
+        """A head recorded under a hash scheme this code doesn't compute is its own error."""
+        log = _store(tmp_path, "log")
+        log.append([types.pending(StepTaken(n=1))])
+        head = verify_chain(log.read())
+        log.append(
+            [types.pending(Forked(parent="src", through_seq=1, parent_head=head, scheme="h0"))]
+        )
+        with pytest.raises(ForkSchemeUnknown):
+            verify_fork(log)
 
     def test_an_unforked_log_verifies_with_no_lineage(self, source: SQLiteEventStore):
         """Without a Forked, verify_fork is only the chain check."""
