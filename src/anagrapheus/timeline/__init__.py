@@ -27,6 +27,15 @@ from anagrapheus.timeline.folds import (
     ProjectionFold,
     Projector,
 )
+from anagrapheus.timeline.fork import (
+    FORKED,
+    ForkDiverged,
+    Forked,
+    ForkOutOfRange,
+    fork,
+    lineage,
+    verify_fork,
+)
 from anagrapheus.timeline.migrations import SchemaTooNew
 from anagrapheus.timeline.pins import (
     DiscardedPin,
@@ -114,4 +123,11 @@ __all__ = [
     "sha256_hex",
     "verify_chain",
     "write_recording",
+    "FORKED",
+    "ForkDiverged",
+    "Forked",
+    "ForkOutOfRange",
+    "fork",
+    "lineage",
+    "verify_fork",
 ]

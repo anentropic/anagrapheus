@@ -32,6 +32,7 @@ from pydantic import JsonValue
 from anagrapheus.timeline._canonical import Json, concrete_json, sha256_hex
 from anagrapheus.timeline.envelope import DomainEvent
 from anagrapheus.timeline.errors import PinInFlight
+from anagrapheus.timeline.fork import register_fork_events
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
 from anagrapheus.timeline.store import ScratchRow
 
@@ -167,10 +168,11 @@ class ReplayDiverged(DomainEvent, frozen=True):
 
 
 def register_builtin_events(registry: EventTypeRegistry) -> None:
-    """Register this library's own events under the reserved namespace."""
+    """Register the timeline's own events, pins' and forks', under the reserved namespace."""
     registry._register(EventKey(RESERVED_NAMESPACE, "PinPromoted", 1), PinPromoted)  # noqa: SLF001
     registry._register(EventKey(RESERVED_NAMESPACE, "PinsAbandoned", 1), PinsAbandoned)  # noqa: SLF001
     registry._register(EventKey(RESERVED_NAMESPACE, "ReplayDiverged", 1), ReplayDiverged)  # noqa: SLF001
+    register_fork_events(registry)
 
 
 #: The events the pin machinery appends about itself, by ``(namespace, type)``.

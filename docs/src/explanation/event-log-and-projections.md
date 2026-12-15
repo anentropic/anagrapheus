@@ -84,6 +84,16 @@ Two limits are worth knowing:
 
 Both are answered by keeping a head somewhere else, such as in a later log, a checked-in fixture or a backup, and comparing against it. A log written before the chain existed is chained when the store opens it, exactly as appending would have chained it.
 
+### Forking a log
+
+Because everything else is a projection, a log can be branched at any point: copy its first events into a new log and carry on from there. [`fork(source, target, parent=..., through_seq=...)`][fork] does that. It copies the source's events through `through_seq` exactly as stored, event ids and hashes included, into an empty target. It then appends a [`Forked`][forked] event that names the parent, the cut and the source's head at the cut, followed by any events of your own (`then=`), all in one batch. The source is only read.
+
+Only the log is copied. The fork's projections start from nothing and rebuild from the copy. A generative fold replays from the pins the copy already holds, so it makes no model calls. Pin scratch, which is never canon, stays with the source.
+
+[`verify_fork(target, parent=source)`][verify-fork] checks the fork's chain, checks that every copy hashes to the head its `Forked` recorded, and, given the source, checks the source's chain through the cut. An edit on either side raises [`ForkDiverged`][fork-diverged], with `in_parent` saying which side changed. [`lineage(store)`][lineage] lists a log's `Forked` events. A fork of a fork holds both of them, and the last one names its direct source.
+
+Each fork is an independent copy, so the source can be deleted. Event ids repeat across a source and its forks, which makes them unique within one log but not across logs. Anything that indexes several logs together has to key on the log as well as the id.
+
 ### Vocabularies are declared in code
 
 Your application owns its event names. You register each payload model once, at start-up, and registering the same key or model twice fails immediately. A schema mismatch therefore shows up as a crash when the process starts, not as a surprise halfway through reading an old log.
@@ -185,3 +195,8 @@ The reader is strict about gaps. If the chain stops short of the latest register
 [event-hash]: ../reference/anagrapheus/timeline/chain.md#anagrapheus.timeline.chain.event_hash
 [verify-chain]: ../reference/anagrapheus/timeline/chain.md#anagrapheus.timeline.chain.verify_chain
 [chain-broken]: ../reference/anagrapheus/timeline/chain.md#anagrapheus.timeline.chain.ChainBroken
+[fork]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.fork
+[forked]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.Forked
+[verify-fork]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.verify_fork
+[fork-diverged]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.ForkDiverged
+[lineage]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.lineage
