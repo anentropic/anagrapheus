@@ -56,4 +56,37 @@ project_terms:
     variants: []
     note: "used both for a PinLedger's commit group and a chronicle consolidation unit, as in the source"
 
+  - canonical: "hash chain"
+    variants: []
+    note: "each stored event's hash covers the one before; the last hash is the log's head"
+  - canonical: "tamper-evident"
+    variants: []
+    note: "what the hash chain is, as opposed to a signature"
+  - canonical: "fork of a fork"
+    variants: []
+    note: "a fork whose source was itself a fork; its lineage holds both Forked events"
+  - canonical: "pin scratch"
+    variants: []
+    note: "used alongside 'scratch area' for uncommitted pins, as in the source"
+  - canonical: "generative fold"
+    variants: []
+    note: "a fold whose output comes from model calls (the chronicle)"
+  - canonical: "pin ledger"
+    variants: []
+    note: "prose name for PinLedger"
+  - canonical: "record mode"
+    variants: []
+    note: "ReplayPins(on_miss='record'); contrasted with strict replay"
+  - canonical: "strict replay"
+    variants: []
+  - canonical: "call policy"
+    variants: []
+  - canonical: "event log"
+    variants: []
+  - canonical: "re-key plan"
+    variants: []
+  - canonical: "audit trail"
+    variants: []
+    note: "identity history(); rows carry a typed detail record per decision kind"
+
 overrides: {}

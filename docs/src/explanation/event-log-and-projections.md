@@ -88,7 +88,7 @@ Both are answered by keeping a head somewhere else, such as in a later log, a ch
 
 Because everything else is a projection, a log can be branched at any point: copy its first events into a new log and carry on from there. [`fork(source, target, parent=..., through_seq=...)`][fork] does that. It copies the source's events through `through_seq` exactly as stored, event ids and hashes included, into an empty target. It then appends a [`Forked`][forked] event that names the parent, the cut and the source's head at the cut, followed by any events of your own (`then=`), all in one batch. The source is only read.
 
-Only the log is copied. The fork's projections start from nothing and rebuild from the copy. A generative fold replays from the pins the copy already holds, so it makes no model calls. Pin scratch, which is never canon, stays with the source.
+Only the log is copied. The fork's projections start from nothing and rebuild from the copy. The copy holds the source's pins, so a generative fold whose model calls draw through a [`ReplayPins`][replay-pins] built from the fork's log can rebuild without calling a model; one that draws through a fresh pin ledger calls the model again. [How to Fork a Log and Verify Its Lineage](../how-to/fork-a-log.md#3-rebuild-projections-on-the-fork) shows both. Pin scratch, which is never canon, stays with the source.
 
 [`verify_fork(target, parent=source)`][verify-fork] checks the fork's chain, checks that every copy hashes to the head its `Forked` recorded, and, given the source, checks the source's chain through the cut. An edit on either side raises [`ForkDiverged`][fork-diverged], with `in_parent` saying which side changed. [`lineage(store)`][lineage] lists a log's `Forked` events. A fork of a fork holds both of them, and the last one names its direct source.
 
@@ -200,3 +200,4 @@ The reader is strict about gaps. If the chain stops short of the latest register
 [verify-fork]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.verify_fork
 [fork-diverged]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.ForkDiverged
 [lineage]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.lineage
+[replay-pins]: ../reference/anagrapheus/timeline/replay.md#anagrapheus.timeline.replay.ReplayPins

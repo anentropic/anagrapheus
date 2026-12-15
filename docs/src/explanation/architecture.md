@@ -30,9 +30,9 @@ Each box on the right is one subpackage's read model:
 
 | Subpackage | What it projects from the log | Explained in |
 |---|---|---|
-| `anagrapheus.timeline` | The log itself, folds, positions, pins and replay | [The Event Log and Projections](event-log-and-projections.md), [Pinning and Replay](pinning-and-replay.md) |
+| `anagrapheus.timeline` | The log itself, its hash chain and forks, folds, positions, pins and replay | [The Event Log and Projections](event-log-and-projections.md), [Pinning and Replay](pinning-and-replay.md) |
 | `anagrapheus.provider` | Nothing: it is the one layer that talks to a model, and it keeps no state of its own | [Pinning and Replay](pinning-and-replay.md) |
-| `anagrapheus.identity` | Which entity each name refers to, from establish, alias, merge and split decisions | [Identity](identity.md) |
+| `anagrapheus.identity` | Which entity each name refers to, from establish, alias, merge, unmerge and split decisions | [Identity](identity.md) |
 | `anagrapheus.beliefs` | What each holder believes, stored in doxastica, plus an index from entities to belief ids | [Beliefs](beliefs.md) |
 | `anagrapheus.chronicle` | Prose summaries of closed ranges of the log | [The Chronicle](chronicle.md) |
 | `anagrapheus.assembly` | Nothing persistent: it reads the others at one position to build a model's context | [Prompt Assembly](prompt-assembly.md) |
@@ -41,13 +41,17 @@ Because they all fold the same log, they can share one SQLite file. The SQLite s
 
 ## Why the log has to be the authority
 
-The design pays off in three places.
+The design pays off in five places.
 
 **Replay.** Every nondeterministic effect (a model response, a tool result, a freshly minted id) is recorded in the log under a key. Replaying a run means answering those effects from the log instead of performing them again, so a recorded run can be reproduced offline, in a test, with no model reached at all. If the code now asks something different, the replay fails at the first changed call instead of quietly drawing a new answer.
 
 **Rebuild.** Because projections are disposable, fixing a bug in a fold, or moving a projection to a new storage backend, means dropping the projection and replaying the log. Derived data is never the source of truth, so a projection can always be rebuilt from the log. Its tables are still migrated in place when the library's schema changes, so an upgrade does not force you to re-fold a long log.
 
 **Audit.** Every belief records the event it was folded from, and every identity decision is an event with a position in the log, so "why does this agent believe that?" is a question the log can answer. An assembled prompt is not written to the log. Its context lists the events, beliefs and sections it was built from, and assembling again from the same grant at the same log position rebuilds it, so "what was this call shown?" can be answered too.
+
+**Tamper evidence.** Each stored event carries a hash that covers the event before it, so the log forms a hash chain. Editing, removing or reordering an event after it was written breaks the chain from that point on, and [`verify_chain`][verify-chain] reports where. Because everything else is derived, checking the one log checks what every projection was built from. The chain is evidence, not a signature: anyone who can write the file can recompute every hash after an edit, so keep a head somewhere else to compare against. See [The Event Log and Projections](event-log-and-projections.md#every-event-is-chained-to-the-one-before).
+
+**Branching a run.** Because the log holds everything, copying a log's first events into a new log is enough to branch a run at that point. [`fork`][fork] makes the copy and records where it came from, and [`verify_fork`][verify-fork] later checks that the copy is exact. The fork rebuilds its own projections from the copy; a generative one, such as the chronicle, reproduces the source's content only when its model calls are answered from the copied pins. See [How to Fork a Log and Verify Its Lineage](../how-to/fork-a-log.md).
 
 The cost is discipline: anything an agent should remember must reach the log as an event, and anything computed from the log must be computed deterministically, or the rebuild stops reproducing what the run saw. The chronicle is the one deliberate exception, with its own rules for rebuilding; see [The Chronicle](chronicle.md).
 
@@ -89,6 +93,7 @@ anagrapheus ships the mechanism and leaves the meaning to the application. The l
 | Pin keys, the pin ledger, promotion of pins into the log, strict and record replay | The call policy: what counts as "the same call" ([`SemanticCallPolicy`][semantic-policy] is a working default) |
 | Which tools are pinned once you wrap them | Which tools to wrap: a world-reading tool should be pinned, a deliberately live one (a clock, a current price) should not |
 | Folds, positions, transactional position commits, rebuild | Event vocabularies: your domain events, and how you bind them to identity roles and belief interpreters |
+| Chaining every event's hash to the one before; copying a log verbatim into a fork, recording its lineage and checking it | Where to cut a fork, what to call the source log, which projections to rebuild on the fork, and when to verify a chain or a fork |
 | Minting belief ids from declared predicates, arity and vocabulary checks | The predicate vocabulary itself, and the list of scopes (holders) you model |
 | Recording identity decisions; exact matching of names; the re-key plan after a merge or split | Identity judgments (whether two names are one entity) and applying the re-key plan to each scope |
 | Consolidating closed units into sections that cite their range | The unit boundary, the summariser and its prompt |
@@ -114,6 +119,9 @@ The library earns its keep when runs are long, multi-agent and worth reproducing
 - To record and replay your own agent, start with [Getting Started](../tutorials/getting-started.md), then [How to Record a Run and Replay It Offline](../how-to/record-and-replay.md).
 - For the foundations, read [The Event Log and Projections](event-log-and-projections.md) next.
 
+[verify-chain]: ../reference/anagrapheus/timeline/chain.md#anagrapheus.timeline.chain.verify_chain
+[fork]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.fork
+[verify-fork]: ../reference/anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.verify_fork
 [sqlite-store]: ../reference/anagrapheus/timeline/sqlite.md#anagrapheus.timeline.sqlite.SQLiteEventStore
 [event-store]: ../reference/anagrapheus/timeline/store.md#anagrapheus.timeline.store.EventStore
 [assemble]: ../reference/anagrapheus/assembly/assemble.md#anagrapheus.assembly.assemble.assemble

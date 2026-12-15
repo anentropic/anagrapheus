@@ -13,7 +13,7 @@ These pages explain why anagrapheus is shaped the way it is: what each layer is 
 
 ## The foundations
 
-- **[The Event Log and Projections](event-log-and-projections.md)**: what an envelope, a fold, a projection and a position are, and why every read model can be thrown away and rebuilt.
+- **[The Event Log and Projections](event-log-and-projections.md)**: what an envelope, a fold, a projection and a position are, why every read model can be thrown away and rebuilt, and how the hash chain and forking build on the log.
 - **[Pinning and Replay](pinning-and-replay.md)**: how model and tool calls are recorded under a key derived from what was asked, so a run replays offline or says exactly where it diverged.
 
 ## The layers built on them

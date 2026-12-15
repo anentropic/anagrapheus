@@ -13,11 +13,12 @@ The top-level package adds one function of its own, [`anagrapheus.register_built
 
 ## Timeline
 
-**[`anagrapheus.timeline`](anagrapheus/timeline/sqlite.md)**: The append-only event log, its SQLite store, the event-type registry, folds and projections, schema upcasting, the pin ledger, replay and recordings.
+**[`anagrapheus.timeline`](anagrapheus/timeline/sqlite.md)**: The append-only event log, its SQLite store, its hash chain and forks, the event-type registry, folds and projections, schema upcasting, the pin ledger, replay and recordings.
 
 - [`envelope`](anagrapheus/timeline/envelope.md): [`DomainEvent`](anagrapheus/timeline/envelope.md#anagrapheus.timeline.envelope.DomainEvent), the base class for your own events, and the envelope and stored forms the log keeps.
 - [`registry`](anagrapheus/timeline/registry.md): [`EventTypeRegistry`](anagrapheus/timeline/registry.md#anagrapheus.timeline.registry.EventTypeRegistry) and [`EventKey`](anagrapheus/timeline/registry.md#anagrapheus.timeline.registry.EventKey), which name and version each event type.
 - [`chain`](anagrapheus/timeline/chain.md): [`verify_chain`](anagrapheus/timeline/chain.md#anagrapheus.timeline.chain.verify_chain), [`event_hash`](anagrapheus/timeline/chain.md#anagrapheus.timeline.chain.event_hash) and [`ChainBroken`](anagrapheus/timeline/chain.md#anagrapheus.timeline.chain.ChainBroken): the log's hash chain and its check.
+- [`fork`](anagrapheus/timeline/fork.md): [`fork`](anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.fork), [`verify_fork`](anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.verify_fork), [`lineage`](anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.lineage), the [`Forked`](anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.Forked) event and [`ForkDiverged`](anagrapheus/timeline/fork.md#anagrapheus.timeline.fork.ForkDiverged): branching a log at a chosen event, and checking the copy against its source.
 - [`store`](anagrapheus/timeline/store.md): the store protocols, for a backend other than SQLite.
 - [`sqlite`](anagrapheus/timeline/sqlite.md): [`SQLiteEventStore`](anagrapheus/timeline/sqlite.md#anagrapheus.timeline.sqlite.SQLiteEventStore).
 - [`folds`](anagrapheus/timeline/folds.md): [`ProjectionFold`](anagrapheus/timeline/folds.md#anagrapheus.timeline.folds.ProjectionFold), [`GenerativeFold`](anagrapheus/timeline/folds.md#anagrapheus.timeline.folds.GenerativeFold), [`OwnsPosition`](anagrapheus/timeline/folds.md#anagrapheus.timeline.folds.OwnsPosition), [`PreparesSynchronously`](anagrapheus/timeline/folds.md#anagrapheus.timeline.folds.PreparesSynchronously), [`Projector`](anagrapheus/timeline/folds.md#anagrapheus.timeline.folds.Projector) and `FoldDeterminism`.

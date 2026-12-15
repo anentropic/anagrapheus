@@ -129,7 +129,7 @@ stateDiagram-v2
 ```
 
 - **Draw.** The first time a key is seen, the effect runs and its result is written to the ledger's **scratch**, a table in the same database that survives a crash but is never part of the log. Nothing that reads the log can see it.
-- **Reuse.** A second request with the same key, in the same unit of work, gets the scratch result back and the attempt count goes up. Concurrent requests for one key wait for the draw already in flight rather than both calling the model.
+- **Reuse.** A second request with the same key, in the same unit of work, gets the scratch result back and the attempt count goes up. Concurrent awaited requests for one key, through [`resolve_async`][pin-ledger-resolve-async] or [`resolve_stream`][pin-ledger-resolve-stream], wait for the draw already in flight, so the model is called once. A synchronous [`resolve`][pin-ledger-resolve] cannot wait, so on a key that an awaited draw holds at that moment it raises [`PinInFlight`][pin-in-flight] instead of drawing a second time.
 - **Commit.** [`commit()`][pin-ledger-commit] moves every scratch pin into the log as a [`PinPromoted`][pin-promoted] event and clears the scratch, in one transaction.
 - **Abandon.** [`abandon(reason=...)`][pin-ledger-abandon] drops the scratch and appends a single [`PinsAbandoned`][pins-abandoned] event listing each discarded key and its attempt count. The log keeps an audit line, not a pile of provisional results.
 
@@ -169,6 +169,8 @@ It also drops what nobody chose: a field whose name starts with `_`, and a field
 
 The session and user ids it drops are `openai_user`, the `user_id` in `anthropic_metadata`, and these keys inside `extra_body`: `session_id` (OpenRouter's provider-affinity id), `user`, `safety_identifier` and `prompt_cache_key` (OpenAI's end-user and cache-routing fields), and `user_id` inside a `metadata` object. Such an id is usually derived per game or per session. If it were keyed, a run replayed or re-recorded under a new session id would miss every pin, and nothing would report it. Only those keys leave `extra_body`; everything else in it is still keyed, because draw-changing settings travel there too.
 
+Key material that JSON cannot hold, such as an object in a model setting or a tool argument, is keyed by its `repr`. That only works for a `repr` that states the value. The default `repr` of a class without its own `__repr__` names a memory address (`<Quota object at 0x7f…>`), which differs in every process, so a key built from it would miss on every replay without saying why. The library refuses such a key: building it raises `TypeError` before anything is drawn. Give the class a `__repr__` that states its value, or pass data JSON can hold.
+
 !!! info "Why the output schema is in the key"
     It can look as if an output schema is "how the response will be parsed" and should stay out of the key. It is not: a required output schema is sent to the model and changes what the model generates. What stays out is the parsing done after the draw, which the resolver keeps separate (see below).
 
@@ -183,7 +185,7 @@ Pinning only the final answer would replay the conclusion while re-running every
 
 ### Tools
 
-A tool that reads the world is a nondeterministic effect too. [`pinned_tool(resolver, func)`][pinned-tool] wraps one so its result is drawn once and replayed thereafter. The key is the tool's name and its arguments, excluding any `RunContext` parameter, which is filled from the run rather than by the model.
+A tool that reads the world is a nondeterministic effect too. [`pinned_tool(resolver, func)`][pinned-tool] wraps one so its result is drawn once and replayed thereafter. The key is the tool's name and its arguments, excluding any `RunContext` parameter, which is filled from the run rather than by the model. Arguments JSON cannot hold are keyed by their `repr`, under the same rule as settings: a `repr` that names a memory address raises `TypeError`.
 
 Which tools to wrap is your judgment, and it matters in both directions:
 
@@ -233,6 +235,10 @@ Wire-level cassettes still have one use pins cannot serve: catching a change in 
 [pin-ledger-abandon]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinLedger.abandon
 [pin-promoted]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinPromoted
 [pin-key]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.pin_key
+[pin-in-flight]: ../reference/anagrapheus/timeline/errors.md#anagrapheus.timeline.errors.PinInFlight
+[pin-ledger-resolve]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinLedger.resolve
+[pin-ledger-resolve-async]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinLedger.resolve_async
+[pin-ledger-resolve-stream]: ../reference/anagrapheus/timeline/pins.md#anagrapheus.timeline.pins.PinLedger.resolve_stream
 [replay-from-events]: ../reference/anagrapheus/timeline/replay.md#anagrapheus.timeline.replay.ReplayPins.from_events
 [pin-miss]: ../reference/anagrapheus/timeline/replay.md#anagrapheus.timeline.replay.PinMiss
 [write-recording]: ../reference/anagrapheus/timeline/recording.md#anagrapheus.timeline.recording.write_recording

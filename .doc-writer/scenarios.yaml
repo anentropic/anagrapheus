@@ -3,6 +3,7 @@ user_personas:
   - name: "Python developers building long-running, replayable LLM agents"
     skill_level: "advanced"
     generated_at: "2026-10-13"
+    updated_at: "2026-12-15"  # S1-S5 reused unchanged; S6 added for the fork API
     doc_pages:
       - "README.md"
       - "changelog.md"
@@ -17,6 +18,7 @@ user_personas:
       - "how-to/assemble-prompts.md"
       - "how-to/chronicle-sections.md"
       - "how-to/evolve-event-schemas.md"
+      - "how-to/fork-a-log.md"
       - "how-to/identity-and-rekey.md"
       - "how-to/index.md"
       - "how-to/per-agent-beliefs.md"
@@ -53,3 +55,8 @@ user_personas:
         starting_point: "README.md"
         persona_relevance: "A long-running agent's log outlives many releases of its code, so schema evolution without rewriting the log is required"
         done_when: "The new version is registered, an upcast is registered from v1, an EventReader returns old events in the new shape, an application fold over the event catches up through the projector seeing the new shape, recordings replay with upcasts, and the error messages for gaps and duplicates are recognisable"
+      - id: S6
+        goal: "I want to fork a recorded negotiation after round 2 into a what-if branch, rebuild the branch's chronicle without calling the model, play a different round 3 on the branch, and later check that the branch is an exact copy of its source up to the cut"
+        starting_point: "README.md"
+        persona_relevance: "Long runs are expensive to reach; branching a run at a known turn to try a different move (or keep a save point) without re-drawing the history, and being able to prove the copy was not edited, is a natural next step after record and replay for this persona"
+        done_when: "The reader turns 'after round 2' into a cut seq that includes the round's committed pins, forks with parent/through_seq and a note event via then=, rebuilds the chronicle on the fork through ReplayPins over the fork's log with zero model calls, continues round 3 through a PinLedger on the fork, replays the branch strictly with zero model calls, verifies it with verify_fork(target, parent=source) and lineage(target), and recognises ForkDiverged, ChainBroken, ForkOutOfRange and the non-empty-target error"

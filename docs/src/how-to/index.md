@@ -1,6 +1,6 @@
 ---
 title: How-To Guides
-description: Task-focused guides for recording and replaying agent runs, keeping per-agent beliefs, resolving identity, consolidating history and assembling prompts
+description: Task-focused guides for recording, replaying and forking agent runs, keeping per-agent beliefs, resolving identity, consolidating history and assembling prompts
 ---
 
 # How-To Guides
@@ -12,6 +12,7 @@ These guides each solve one task, for readers who already have a pydantic-ai age
 - **[How to Record a Run and Replay It Offline](record-and-replay.md)**: Write a run's model calls to a recording file and replay it later with no model reached.
 - **[How to Pin Model and Tool Calls](pin-model-and-tool-calls.md)**: Wrap a model and its tools so each call is drawn once, reused on retry and answered on replay.
 - **[How to Evolve Event Schemas with Upcasters](evolve-event-schemas.md)**: Change an event's payload shape while old logs and recordings still read and replay.
+- **[How to Fork a Log and Verify Its Lineage](fork-a-log.md)**: Branch a run at a chosen event into a new log, rebuild its projections, and check that the copy is exact.
 
 ## Beliefs and identity
 
