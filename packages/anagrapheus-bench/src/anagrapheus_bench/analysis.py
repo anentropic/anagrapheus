@@ -47,9 +47,12 @@ __all__ = [
     "AnalysisError",
     "Design",
     "Hypothesis",
+    "Estimate",
     "RunSpec",
     "analyze",
+    "conversation_of",
     "draw_handcheck",
+    "estimate",
     "floor_report",
     "score_handcheck",
 ]

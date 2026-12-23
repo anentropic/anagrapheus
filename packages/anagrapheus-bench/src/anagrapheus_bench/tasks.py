@@ -62,7 +62,8 @@ __all__ = [
     "load_task",
 ]
 
-type Arm = Literal["A", "A-sub", "B", "none"]
+#: ``published`` marks another system's answers, imported to be graded; it is never run.
+type Arm = Literal["A", "A-sub", "B", "none", "published"]
 type Benchmark = Literal["longmemeval", "beam"]
 
 #: How an answer is put in front of the judge (_design/08 §16, steps 9-11): as written;

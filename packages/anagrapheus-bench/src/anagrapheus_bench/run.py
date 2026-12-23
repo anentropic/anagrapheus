@@ -258,6 +258,8 @@ async def answer_question(
     live run's pins reach the log in the same order a replay asks for them. ``models``
     turns a config's model strings into models; tests pass function models through it.
     """
+    if config.arm == "published":
+        raise ValueError("published answers are graded with regrade, not run")
     started = time.perf_counter()
     source = (
         BeliefSource(config.extractor, config.instructions)

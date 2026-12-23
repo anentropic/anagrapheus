@@ -72,6 +72,7 @@ from anagrapheus_bench.extract import (
 )
 from anagrapheus_bench.judge import OFFICIAL_JUDGE
 from anagrapheus_bench.prices import fetch_prices
+from anagrapheus_bench.published import VENDORS, import_run, read_published
 from anagrapheus_bench.regrade import (
     RegradeConfig,
     Regraded,
@@ -80,17 +81,19 @@ from anagrapheus_bench.regrade import (
     regrade_dir,
     replay_regrade,
 )
+from anagrapheus_bench.rejudge import rejudge_report
 from anagrapheus_bench.report import load_config, load_results, summarize
 from anagrapheus_bench.run import RunConfig, build_types, record_question, replay_question
 from anagrapheus_bench.tasks import Arm, Benchmark, JudgeInput, load_task
 from anagrapheus_memory.beliefs import INSTRUCTIONS
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable, Collection, Sequence
 
     from anagrapheus.timeline import StoredEvent
     from anagrapheus_bench.batch import Outcome
     from anagrapheus_bench.dataset import IndexEntry
+    from anagrapheus_bench.published import Vendor
     from anagrapheus_bench.run import ModelFactory, QuestionResult
 
 __all__ = [
@@ -266,10 +269,12 @@ async def regrade(
     batches: OpenRouterBatches | None = None,
     retry_errors: bool = False,
     poll_seconds: float = 60.0,
+    only: Collection[str] | None = None,
 ) -> list[Regraded]:
     """
     Grade every answer in the run under ``out`` again with ``config``'s judge.
 
+    With ``only``, just those questions; the rest can be graded later by another call.
     Answers cut short are skipped: they were never graded. Resumes like :func:`run`, and
     batches like it too when ``config`` says ``batch``, keeping its book beside the
     regrade's logs.
@@ -280,7 +285,10 @@ async def regrade(
     (where / "results").mkdir(parents=True, exist_ok=True)
     if not (where / "config.json").exists():
         (where / "config.json").write_text(config.model_dump_json(indent=1))
-    answered = [r for r in load_results(out) if r.error is None]
+    results = load_results(out)
+    if only is not None and (unknown := set(only) - {r.question_id for r in results}):
+        raise ValueError(f"not in {out}: {sorted(unknown)[:5]}")
+    answered = [r for r in results if r.error is None and (only is None or r.question_id in only)]
     todo = [r for r in answered if not _result_path(where, r.question_id).exists()]
     _log.info("%d answered, %d to regrade with %s", len(answered), len(todo), config.judge)
     done: list[Regraded] = []
@@ -398,10 +406,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(summarize(load_config(out), load_results(out)))
     elif command == "analyze":
         return _analyze_command(args)
+    elif command == "rejudge":
+        page = rejudge_report(
+            Path(args.runs), Path(args.sample).read_text().split(), third=args.third
+        )
+        if args.write:
+            Path(args.write).write_text(page)
+        print(page)
     elif command == "handcheck":
         return _handcheck_command(args)
     elif command == "regrade":
         return _regrade_command(args)
+    elif command == "import-published":
+        vendor = cast("Vendor", args.vendor)
+        answers = read_published(vendor, Path(args.source))
+        count = import_run(
+            vendor,
+            answers,
+            _data(args, "beam"),
+            Path(args.out),
+            answerer=args.answerer,
+            judge=args.judge,
+        )
+        print(f"imported {count} {vendor} answer(s) into {args.out}")
     elif command == "extract":
         return _extract_command(args)
     else:
@@ -444,6 +471,7 @@ def _regrade_command(args: argparse.Namespace) -> int:
                 out,
                 concurrency=args.concurrency,
                 retry_errors=args.retry_errors,
+                only=Path(args.questions).read_text().split() if args.questions else None,
             )
         )
     except (RunStopped, BatchAPIError) as stopped:
@@ -775,6 +803,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     g.add_argument("--data", help=data_help)
     g.add_argument("--concurrency", type=int, default=4)
+    g.add_argument("--questions", help="only the question ids listed in this file")
     g.add_argument("--replay", action="store_true", help="replay the regrade offline and compare")
     g.add_argument(
         "--batch",
@@ -786,6 +815,20 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="queue afresh the requests a batch answered with an error (with --batch)",
     )
+
+    i = commands.add_parser("import-published", help="another system's BEAM answers, as a run")
+    i.add_argument("vendor", choices=VENDORS)
+    i.add_argument("source", help="the vendor's published results file")
+    i.add_argument("out", help="run directory to write, e.g. bench-runs/pub-mem0")
+    i.add_argument("--answerer", required=True, help="the vendor's answer model, for the record")
+    i.add_argument("--judge", required=True, help="the vendor's judge, for the record")
+    i.add_argument("--data", help=data_help)
+
+    j = commands.add_parser("rejudge", help="published answers under two judges (§17)")
+    j.add_argument("--runs", default="bench-runs", help="where the run directories are")
+    j.add_argument("--sample", default="bench-runs/published-sample.txt", help="question ids")
+    j.add_argument("--third", action="store_true", help="add the third judge's part")
+    j.add_argument("--write", help="also write the report to this file")
 
     x = commands.add_parser("extract", help="extract L0 beliefs from BEAM conversations")
     x.add_argument("--conversations", required=True, help="comma-separated ids, e.g. 1,5,20")
