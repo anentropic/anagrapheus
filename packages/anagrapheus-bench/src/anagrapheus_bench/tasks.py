@@ -27,6 +27,7 @@ from pydantic_ai import Agent
 
 from anagrapheus.timeline import SQLiteEventStore
 from anagrapheus_bench import beam
+from anagrapheus_bench.batch import is_deferred
 from anagrapheus_bench.dataset import load, parse_date
 from anagrapheus_bench.ingest import ingest
 from anagrapheus_bench.judge import JUDGE_SETTINGS, judge_prompt, label_of
@@ -352,10 +353,20 @@ class BeamTask:
         )
         scores: list[float] = []
         replies: list[str] = []
+        deferred: Exception | None = None
         for item in rubric:
-            result = await agent.run(beam.judge_prompt(item, response, context), usage=usage)
+            try:
+                result = await agent.run(beam.judge_prompt(item, response, context), usage=usage)
+            except Exception as error:
+                # Queued for a batch: ask the other items too, so they share its round.
+                if not is_deferred(error):
+                    raise
+                deferred = deferred or error
+                continue
             replies.append(result.output)
             scores.append(beam.score_of(result.output))
+        if deferred is not None:
+            raise deferred
         return Grade(sum(scores) / len(scores), scores, "\n---\n".join(replies))
 
 

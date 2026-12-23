@@ -19,6 +19,7 @@ from pydantic_ai import Agent
 from pydantic_ai.models import override_allow_model_requests
 from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
+from pydantic_ai.usage import RunUsage
 
 from anagrapheus import register_builtin_events
 from anagrapheus.provider import PinnedModel
@@ -39,11 +40,13 @@ from anagrapheus_bench.batch import (
     is_deferred,
     request_id,
 )
+from anagrapheus_bench.beam import Question
 from anagrapheus_bench.cli import regrade, replay_regrades, replay_run, run
 from anagrapheus_bench.dataset import prepare
 from anagrapheus_bench.prices import Price
 from anagrapheus_bench.regrade import RegradeConfig
 from anagrapheus_bench.run import RunConfig
+from anagrapheus_bench.tasks import BeamTask
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -267,6 +270,13 @@ def live_model(fake: FakeOpenRouter) -> Model:
 def test_request_id_ignores_key_order() -> None:
     assert request_id({"a": 1, "b": [1, 2]}) == request_id({"b": [1, 2], "a": 1})
     assert request_id({"a": 1}) != request_id({"a": 2})
+
+
+def test_request_ids_fit_a_batch_and_stay_apart() -> None:
+    ids = [request_id({"model": "m", "messages": [{"content": str(n)}]}) for n in range(5000)]
+    assert max(map(len, ids)) <= 64
+    assert len(set(ids)) == len(ids)
+    assert ids[0] == request_id({"messages": [{"content": "0"}], "model": "m"})
 
 
 @pytest.mark.anyio
@@ -580,3 +590,39 @@ async def test_a_batch_that_never_shows_up_fails_loudly(tmp_path: Path) -> None:
         )
     # Still open in the book, so a later run polls it again rather than resubmitting.
     assert len(book.open_batches()) == 1
+
+
+def scoring_judge(body: Json) -> Json:
+    """A BEAM judge that gives every item a half."""
+    reply = harness_model({**body, "model": "vendor/judge"})
+    reply["model"] = body["model"]
+    reply["choices"][0]["message"]["content"] = '{"score": 0.5}'
+    return reply
+
+
+@pytest.mark.anyio
+async def test_the_items_of_a_rubric_share_one_round(tmp_path: Path) -> None:
+    question = Question(
+        question_id="1m-c01-abstention-0",
+        conversation_id="1",
+        question_type="abstention",
+        question="q",
+        answer="a",
+        rubric=["first", "second", "third"],
+        evidence=[],
+    )
+    fake = FakeOpenRouter(respond=scoring_judge)
+    book = BatchBook(tmp_path / "book.db")
+    judge = batch_models(book)(MODEL)
+
+    outcome = await drive(
+        ["unit"],
+        lambda _: BeamTask(question, tmp_path).grade("answer", judge, RunUsage(), judge_name=MODEL),
+        book=book,
+        batches=batches_for(fake),
+        poll_seconds=0,
+    )
+
+    assert not outcome.failed
+    assert outcome.done["unit"].rubric_scores == [0.5, 0.5, 0.5]
+    assert [len(ids) for ids in fake.submitted] == [3]

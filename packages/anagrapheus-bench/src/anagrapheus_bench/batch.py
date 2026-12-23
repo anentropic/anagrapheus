@@ -84,6 +84,9 @@ _ENDPOINTS: Final = {"/chat/completions": "/v1/chat/completions"}
 #: Statuses a batch ends in.
 _FINAL: Final = frozenset({"completed", "failed", "expired", "cancelled"})
 
+#: How many hex digits of its hash a request goes by, to fit a 64-character id.
+_ID_DIGITS: Final = 60
+
 type Json = dict[str, Any]
 
 
@@ -92,10 +95,12 @@ def request_id(body: Json) -> str:
     The id a request goes by in the book and in its batch: a hash of its body.
 
     Canonical JSON (sorted keys, no spaces), so the id depends on what is asked and not on
-    how a client happened to serialize it.
+    how a client happened to serialize it. Some providers refuse a batch whose ids pass 64
+    characters (DeepSeek's did, live), so the hash is cut to 60 hex digits: 240 bits, still
+    far beyond any chance of two requests sharing one. Pin keys do not use this id.
     """
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return "r-" + hashlib.sha256(canonical.encode()).hexdigest()
+    return "r-" + hashlib.sha256(canonical.encode()).hexdigest()[:_ID_DIGITS]
 
 
 def is_deferred(error: BaseException) -> bool:
