@@ -114,7 +114,8 @@ def pinned_tool[**P, R](
     the right time — a pin that cannot be stored is a pin that would not replay, and the
     run finds out while it can still do something about it.
     """
-    tool_name = name if name is not None else func.__name__
+    # a tool is a function, and has a name; ty sees only a Callable
+    tool_name = name if name is not None else func.__name__  # ty: ignore[missing-attribute]
     signature = inspect.signature(func)
     injected = _injected_parameter(signature, func)
 

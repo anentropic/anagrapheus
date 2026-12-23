@@ -24,14 +24,14 @@ if TYPE_CHECKING:
 
 def test_with_no_model_it_runs_offline_and_says_the_replay_reached_none(
     capsys: CaptureFixture[str],
-):
+) -> None:
     assert main([]) == 0
     out = capsys.readouterr().out
     assert out.lstrip().startswith("lineup"), "it says which model filled each slot first"
     assert "none from a model" in out
 
 
-def test_a_misspelt_role_is_refused_before_anything_runs(capsys: CaptureFixture[str]):
+def test_a_misspelt_role_is_refused_before_anything_runs(capsys: CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exited:
         main(["--model", "updaet=x"])
     assert exited.value.code == 2
@@ -40,7 +40,7 @@ def test_a_misspelt_role_is_refused_before_anything_runs(capsys: CaptureFixture[
 
 def test_a_missing_key_is_reported_before_the_first_draw(
     capsys: CaptureFixture[str], monkeypatch: MonkeyPatch
-):
+) -> None:
     """
     ``infer_model`` builds the provider at parse time, and the provider wants its key.
 
@@ -57,7 +57,7 @@ def test_a_missing_key_is_reported_before_the_first_draw(
 
 def test_a_model_that_stays_wrong_is_reported_not_raised(
     monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
-):
+) -> None:
     """A model that misnames the clause even after the retry gets a message, not a trace."""
 
     def stubborn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -69,7 +69,7 @@ def test_a_model_that_stays_wrong_is_reported_not_raised(
     assert "could not be recorded" in capsys.readouterr().err
 
 
-def test_a_party_not_at_the_table_is_a_usage_error(capsys: CaptureFixture[str]):
+def test_a_party_not_at_the_table_is_a_usage_error(capsys: CaptureFixture[str]) -> None:
     """``ue.propose`` is refused at parse time, with no table opened and no traceback."""
     with pytest.raises(SystemExit) as exited:
         main(["--model", "test", "--model", "ue.propose=test"])

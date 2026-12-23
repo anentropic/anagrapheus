@@ -20,7 +20,7 @@ re-grade every stored row. Tokens survive that; their order is declared, not enc
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -65,5 +65,6 @@ class Ladder:
         except ValueError:
             return -1
 
+    @override
     def __repr__(self) -> str:
         return f"Ladder({self._rungs!r})"

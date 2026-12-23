@@ -79,7 +79,7 @@ class Thinking:
     beliefs: BeliefSlice
 
 
-def test_a_role_cannot_read_a_scope_its_grant_does_not_hold(rig: Rig):
+def test_a_role_cannot_read_a_scope_its_grant_does_not_hold(rig: Rig) -> None:
     rig.believer("secret").revise("location", (uuid.uuid7(),), "London")
     grant = Thinking(_beliefs(rig, visible=frozenset({"world"})))
 
@@ -91,7 +91,7 @@ def test_a_role_cannot_read_a_scope_its_grant_does_not_hold(rig: Rig):
         )
 
 
-def test_a_grant_holding_a_store_is_refused(rig: Rig):
+def test_a_grant_holding_a_store_is_refused(rig: Rig) -> None:
     """A store in a grant is a way round every other check, so it never gets that far."""
 
     @dataclass(frozen=True)
@@ -103,7 +103,7 @@ def test_a_grant_holding_a_store_is_refused(rig: Rig):
         assemble("narrator", lambda _g: [], Leaky(Given("contract", "c"), rig.core))
 
 
-def test_the_narrator_firewall_holds_by_what_the_grant_holds():
+def test_the_narrator_firewall_holds_by_what_the_grant_holds() -> None:
     """The Narrator gets the contract and nothing else, and the context says so."""
     grant = Narrating(Given("contract", "Describe the harbour at dusk."))
 
@@ -117,7 +117,7 @@ def test_the_narrator_firewall_holds_by_what_the_grant_holds():
     assert context.upto_seq is None
 
 
-def test_a_context_records_exactly_what_was_read(rig: Rig):
+def test_a_context_records_exactly_what_was_read(rig: Rig) -> None:
     alice, bob = uuid.uuid7(), uuid.uuid7()
     seen = rig.believer("world").revise("location", (alice,), "London")
     rig.believer("world").revise("location", (bob,), "Paris")
@@ -134,7 +134,7 @@ def test_a_context_records_exactly_what_was_read(rig: Rig):
     assert context.read == (StateRef.of(seen),), "the belief about bob was never handed out"
 
 
-def test_a_part_cannot_cite_what_its_grant_never_handed_out(rig: Rig):
+def test_a_part_cannot_cite_what_its_grant_never_handed_out(rig: Rig) -> None:
     grant = Thinking(_beliefs(rig, visible=frozenset({"world"})))
     invented = StateRef("world", "v1:crm:location(x)", uuid.uuid7())
 
@@ -146,7 +146,7 @@ def test_a_part_cannot_cite_what_its_grant_never_handed_out(rig: Rig):
         )
 
 
-def test_a_belief_slice_refuses_to_read_across_a_moving_fold(rig: Rig):
+def test_a_belief_slice_refuses_to_read_across_a_moving_fold(rig: Rig) -> None:
     """Half a context from before an event and half from after it describes no moment."""
     slice_ = _beliefs(rig, visible=frozenset({"world"}))
     rig.believer("world").revise("location", (uuid.uuid7(),), "London")
@@ -174,7 +174,7 @@ def _pin_and_commit(rig: Rig) -> int:
     return ledger.commit()
 
 
-def test_the_belief_fold_claims_belief_events_and_nothing_else(rig: Rig):
+def test_the_belief_fold_claims_belief_events_and_nothing_else(rig: Rig) -> None:
     rig.commit(rig.asserted("location", uuid.uuid7()))
     _pin_and_commit(rig)
     envelopes = [event.envelope for event in rig.store.read()]
@@ -183,7 +183,7 @@ def test_the_belief_fold_claims_belief_events_and_nothing_else(rig: Rig):
 
 
 @pytest.mark.parametrize("durable", [False, True], ids=["fold-owned", "store-owned"])
-def test_promoted_pins_do_not_make_a_belief_read_stale(tmp_path: Path, durable: bool):
+def test_promoted_pins_do_not_make_a_belief_read_stale(tmp_path: Path, durable: bool) -> None:
     """A pin lands in the log after the fold caught up, and no belief comes from it."""
     rig = build_rig(tmp_path / "pins.db", durable=durable)
     try:
@@ -196,7 +196,7 @@ def test_promoted_pins_do_not_make_a_belief_read_stale(tmp_path: Path, durable: 
         rig.store.close()
 
 
-def test_an_append_no_belief_comes_from_does_not_tear_a_slice(rig: Rig):
+def test_an_append_no_belief_comes_from_does_not_tear_a_slice(rig: Rig) -> None:
     held = rig.believer("world").revise("location", (uuid.uuid7(),), "London")
     slice_ = _over(rig)
     _pin_and_commit(rig)
@@ -205,7 +205,7 @@ def test_an_append_no_belief_comes_from_does_not_tear_a_slice(rig: Rig):
     assert slice_.scope("world") == [held], "the fold is ahead, by nothing it reads"
 
 
-def test_a_belief_event_the_fold_has_not_reached_makes_a_read_stale(rig: Rig):
+def test_a_belief_event_the_fold_has_not_reached_makes_a_read_stale(rig: Rig) -> None:
     rig.believer("world").revise("location", (uuid.uuid7(),), "London")
     rig.append(rig.asserted("location", uuid.uuid7(), scope="world"))
     _pin_and_commit(rig)
@@ -214,7 +214,7 @@ def test_a_belief_event_the_fold_has_not_reached_makes_a_read_stale(rig: Rig):
         _over(rig).scope("world")
 
 
-def test_a_belief_event_folded_past_the_slice_makes_a_read_stale(rig: Rig):
+def test_a_belief_event_folded_past_the_slice_makes_a_read_stale(rig: Rig) -> None:
     slice_ = _over(rig)
     _pin_and_commit(rig)
     rig.believer("world").revise("location", (uuid.uuid7(),), "London")
@@ -223,7 +223,7 @@ def test_a_belief_event_folded_past_the_slice_makes_a_read_stale(rig: Rig):
         slice_.scope("world")
 
 
-def test_a_slice_past_the_end_of_the_log_refuses(rig: Rig):
+def test_a_slice_past_the_end_of_the_log_refuses(rig: Rig) -> None:
     """Nothing is there yet to find, and a belief event appended there later would pass."""
     rig.believer("world").revise("location", (uuid.uuid7(),), "London")
 
@@ -231,7 +231,7 @@ def test_a_slice_past_the_end_of_the_log_refuses(rig: Rig):
         _over(rig, upto_seq=rig.store.last_seq() + 1).scope("world")
 
 
-def test_an_ignored_event_at_the_slice_position_is_never_upcast(rig: Rig):
+def test_an_ignored_event_at_the_slice_position_is_never_upcast(rig: Rig) -> None:
     """Whether the log reaches the slice is asked of the store, not of an upcast read."""
 
     class Noted(DomainEvent, frozen=True):
@@ -250,7 +250,7 @@ def test_an_ignored_event_at_the_slice_position_is_never_upcast(rig: Rig):
     assert _over(rig, upto_seq=last).scope("world") == [held]
 
 
-def test_a_slice_over_a_fold_the_projector_does_not_run_is_refused(rig: Rig):
+def test_a_slice_over_a_fold_the_projector_does_not_run_is_refused(rig: Rig) -> None:
     """Its position would be asked of something that does not know it, so not even once."""
     reader = EventReader(rig.store, UpcastRegistry(), rig.types)
 
@@ -260,7 +260,7 @@ def test_a_slice_over_a_fold_the_projector_does_not_run_is_refused(rig: Rig):
         )
 
 
-def test_a_log_slice_never_hands_out_what_admit_refuses(rig: Rig):
+def test_a_log_slice_never_hands_out_what_admit_refuses(rig: Rig) -> None:
     """The shape of the demo's leak: a private event kept out of a shared prompt."""
     rig.commit(rig.asserted("location", uuid.uuid7()))
     rig.commit(rig.asserted("location", uuid.uuid7(), scope="secret"))
@@ -279,7 +279,7 @@ def test_a_log_slice_never_hands_out_what_admit_refuses(rig: Rig):
     assert all(isinstance(s, EventRef) for s in log.handed_out())
 
 
-def test_a_grant_must_be_frozen():
+def test_a_grant_must_be_frozen() -> None:
     """Otherwise the assembler could swap a slice for a store after the check."""
 
     @dataclass
@@ -290,7 +290,7 @@ def test_a_grant_must_be_frozen():
         assemble("narrator", lambda _g: [], Mutable(Given("contract", "c")))
 
 
-def test_a_grant_is_read_for_one_assembly_only():
+def test_a_grant_is_read_for_one_assembly_only() -> None:
     """A reused grant would carry one call's reads into the next call's context."""
     grant = Narrating(Given("contract", "c"))
     assemble("narrator", lambda g: [Part("c", Register.binding, g.contract.value)], grant)
@@ -299,7 +299,7 @@ def test_a_grant_is_read_for_one_assembly_only():
         assemble("narrator", lambda _g: [], grant)
 
 
-def test_a_refused_event_is_never_decoded(rig: Rig):
+def test_a_refused_event_is_never_decoded(rig: Rig) -> None:
     """
     A log slice filters before upcasting and decoding.
 
@@ -317,7 +317,7 @@ def test_a_refused_event_is_never_decoded(rig: Rig):
     assert LogSlice(stranger, upto_seq=rig.store.last_seq(), admit=none).events() == []
 
 
-def test_slices_at_two_positions_are_refused(rig: Rig):
+def test_slices_at_two_positions_are_refused(rig: Rig) -> None:
     @dataclass(frozen=True)
     class Torn:
         before: LogSlice
@@ -359,7 +359,7 @@ def _cite(sections: Sequence[Section], register: Register) -> list[Part]:
     ]
 
 
-def test_chronicle_prose_cited_as_canon_is_refused(rig: Rig):
+def test_chronicle_prose_cited_as_canon_is_refused(rig: Rig) -> None:
     """Model-written prose is advisory, and a prompt must not say otherwise."""
     chronicle = _chronicle(rig)
 
@@ -377,7 +377,7 @@ def test_chronicle_prose_cited_as_canon_is_refused(rig: Rig):
     assert [p.register for p in context.parts] == [Register.generated]
 
 
-def test_prose_cannot_lose_its_label_by_losing_its_citation(rig: Rig):
+def test_prose_cannot_lose_its_label_by_losing_its_citation(rig: Rig) -> None:
     """Read a section and show it uncited, and it is still refused: it was read."""
     grant = Recalling(_chronicle(rig))
 
@@ -406,7 +406,7 @@ def _size(part: Part) -> int:
     return len(part.content)
 
 
-def test_the_budget_sheds_by_register_then_rank_and_says_what_it_shed():
+def test_the_budget_sheds_by_register_then_rank_and_says_what_it_shed() -> None:
     # Twelve against eight: the considered parts go first, the lower rank before the
     # higher, and the prose and the craft survive because that was enough.
     kept, shed = Budget(total=8, count=_size).fit(_parts())
@@ -418,14 +418,14 @@ def test_the_budget_sheds_by_register_then_rank_and_says_what_it_shed():
     assert [p.slot for p in kept] == ["floor", "skill"]
 
 
-def test_the_budget_never_sheds_a_binding_part():
+def test_the_budget_never_sheds_a_binding_part() -> None:
     with pytest.raises(BudgetExceeded):
         Budget(total=3, count=_size).fit(_parts())
     with pytest.raises(ValueError, match="never shed binding"):
         Budget(total=3, count=_size, order=(Register.binding,))
 
 
-def test_a_shed_part_is_in_the_context_as_not_shown():
+def test_a_shed_part_is_in_the_context_as_not_shown() -> None:
     @dataclass(frozen=True)
     class Nothing:
         contract: Given[str]
@@ -441,7 +441,7 @@ def test_a_shed_part_is_in_the_context_as_not_shown():
 # -- determinism and the default renderer ---------------------------------------------
 
 
-def test_the_same_position_assembles_the_same_context(rig: Rig):
+def test_the_same_position_assembles_the_same_context(rig: Rig) -> None:
     """The contract a replay rests on: same log, same position, same parts and sources."""
     for n in range(3):
         rig.believer("world").revise("location", (uuid.UUID(int=n + 1),), f"city {n}")
@@ -459,7 +459,7 @@ def test_the_same_position_assembles_the_same_context(rig: Rig):
     assert first.upto_seq == rig.store.last_seq()
 
 
-def test_the_default_renderer_labels_each_register():
+def test_the_default_renderer_labels_each_register() -> None:
     @dataclass(frozen=True)
     class Nothing:
         contract: Given[str]
@@ -470,7 +470,7 @@ def test_the_default_renderer_labels_each_register():
     assert "advisory prose, not canon" in text
 
 
-def test_a_log_slice_can_leave_the_pin_ledger_out(rig: Rig):
+def test_a_log_slice_can_leave_the_pin_ledger_out(rig: Rig) -> None:
     """The stock bookkeeping predicate works as a log slice's admit."""
     rig.commit(rig.asserted("location", uuid.uuid7()))
     _pin_and_commit(rig)

@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from anagrapheus.timeline import Envelope, PendingEvent
 
 
-def test_the_fold_ignores_events_no_interpreter_claims(rig: Rig):
+def test_the_fold_ignores_events_no_interpreter_claims(rig: Rig) -> None:
     """The fold shares the stream with the whole domain; most of it is none of its business."""
 
     class Shipped(DomainEvent, frozen=True):
@@ -87,7 +87,7 @@ def _app_rig(path: Path) -> Rig:
     )
 
 
-def test_an_application_event_folds_to_beliefs_without_a_library_event(tmp_path: Path):
+def test_an_application_event_folds_to_beliefs_without_a_library_event(tmp_path: Path) -> None:
     """
     The library ships the shape; the application owns the name.
 
@@ -118,7 +118,7 @@ def test_an_application_event_folds_to_beliefs_without_a_library_event(tmp_path:
         rig.store.close()
 
 
-def test_an_interpreter_that_writes_one_belief_twice_is_refused(tmp_path: Path):
+def test_an_interpreter_that_writes_one_belief_twice_is_refused(tmp_path: Path) -> None:
     """
     One event, one write per proposition per scope.
 
@@ -146,7 +146,7 @@ def test_an_interpreter_that_writes_one_belief_twice_is_refused(tmp_path: Path):
 # -- idempotence, edges, reset ---------------------------------------------------------
 
 
-def test_re_applying_a_batch_changes_nothing(rig: Rig):
+def test_re_applying_a_batch_changes_nothing(rig: Rig) -> None:
     """
     The fold contract allows the last batch to be re-applied after a crash.
 
@@ -165,7 +165,7 @@ def test_re_applying_a_batch_changes_nothing(rig: Rig):
     assert beliefs_of(rig.core, ("agent",)) == beliefs_before
 
 
-def test_minting_the_same_proposition_twice_is_one_index_row(rig: Rig):
+def test_minting_the_same_proposition_twice_is_one_index_row(rig: Rig) -> None:
     """The same claim asserted in two scopes is one id, and one row."""
     entity = uuid.uuid7()
     rig.commit(rig.asserted("location", entity), rig.asserted("location", entity, scope="other"))
@@ -173,7 +173,7 @@ def test_minting_the_same_proposition_twice_is_one_index_row(rig: Rig):
     assert len(rig.index.beliefs_for(entity)) == 1
 
 
-def test_an_edge_survives_a_rebuild(rig: Rig):
+def test_an_edge_survives_a_rebuild(rig: Rig) -> None:
     """
     The dependency is in the log, so a rebuilt store still knows what rests on what.
 
@@ -195,7 +195,7 @@ def test_an_edge_survives_a_rebuild(rig: Rig):
 
 def test_a_crash_between_a_state_and_its_edge_loses_neither(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     """
     The state is in doxastica and the position rolled back, so the retry must lay the edge.
 
@@ -227,7 +227,7 @@ def test_a_crash_between_a_state_and_its_edge_loses_neither(
     assert [(s.scope_id, s.value) for s in reached] == [("analyst", "BBC")]
 
 
-def test_an_unresolved_edge_refuses_the_operation_before_writing_it(rig: Rig):
+def test_an_unresolved_edge_refuses_the_operation_before_writing_it(rig: Rig) -> None:
     """Targets resolve first, so a refused operation leaves no state behind without its edge."""
     ghost = StateRef("agent", rig.predicates.belief_id("location", uuid.uuid7()), uuid.uuid7())
     rig.append(rig.events.revise("agent", "location", (uuid.uuid7(),), "x", edges=(Edge(ghost),)))
@@ -237,7 +237,7 @@ def test_an_unresolved_edge_refuses_the_operation_before_writing_it(rig: Rig):
     assert rig.core.query_scope("agent", BeliefFilter()) == []
 
 
-def test_an_edge_to_a_state_the_log_does_not_hold_is_refused(rig: Rig):
+def test_an_edge_to_a_state_the_log_does_not_hold_is_refused(rig: Rig) -> None:
     """The store would lay nothing and say nothing; the fold says so."""
     ghost = StateRef("agent", rig.predicates.belief_id("location", uuid.uuid7()), uuid.uuid7())
     rig.append(rig.events.revise("agent", "location", (uuid.uuid7(),), "x", edges=(Edge(ghost),)))
@@ -246,7 +246,7 @@ def test_an_edge_to_a_state_the_log_does_not_hold_is_refused(rig: Rig):
         rig.projector.catch_up()
 
 
-def test_reset_folds_into_the_store_it_is_given(rig: Rig):
+def test_reset_folds_into_the_store_it_is_given(rig: Rig) -> None:
     """There is no "clear" on a belief store; the caller hands the fold an empty one."""
     rig.commit(rig.asserted("location", uuid.uuid7()))
     old = rig.core
@@ -285,7 +285,7 @@ def test_straight_through_equals_interrupted_equals_rebuilt(
     plan: list[tuple[str, str, str, Stance]],
     cut: int,
     batch_size: int,
-):
+) -> None:
     """
     Fold-replay is an invariant: same log, same beliefs and same index, however folded.
 
@@ -356,7 +356,7 @@ def _index(rig: Rig) -> dict[str, list[tuple[object, ...]]]:
 # -- where the position lives ----------------------------------------------------------
 
 
-def test_a_reopened_non_durable_fold_folds_the_whole_log_again(tmp_path: Path):
+def test_a_reopened_non_durable_fold_folds_the_whole_log_again(tmp_path: Path) -> None:
     """
     The beliefs went with the process, so the position must have gone with them.
 
@@ -393,7 +393,7 @@ def test_a_reopened_non_durable_fold_folds_the_whole_log_again(tmp_path: Path):
         second.store.close()
 
 
-def test_a_durable_fold_keeps_its_position_in_the_file(tmp_path: Path):
+def test_a_durable_fold_keeps_its_position_in_the_file(tmp_path: Path) -> None:
     """
     A store that outlives the process resumes where it stopped, and folds nothing twice.
 
@@ -425,7 +425,7 @@ def test_a_durable_fold_keeps_its_position_in_the_file(tmp_path: Path):
         second.store.close()
 
 
-def test_a_durable_fold_refuses_to_hold_a_position(rig: Rig):
+def test_a_durable_fold_refuses_to_hold_a_position(rig: Rig) -> None:
     """Its position is the file's; one kept on the object as well could disagree with it."""
     durable = BeliefFold(rig.core, rig.predicates, rig.index_store, rig.types, durable=True)
     assert durable.read_position() is None

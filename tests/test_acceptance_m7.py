@@ -26,7 +26,7 @@ from examples.negotiation.agent import Negotiator, record_offer
 from examples.negotiation.rekeying import apply_rekeys
 from examples.negotiation.scopes import held, stated
 from examples.negotiation.table import Table
-from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.messages import ModelResponse, ToolCallPart, UserPromptPart
 from pydantic_ai.models.function import FunctionModel
 
 from anagrapheus.beliefs import BeliefIndex, plan_rekeys
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from pydantic_ai.models.function import AgentInfo
 
 
-def test_milestone_7_acceptance(tmp_path: Path):
+def test_milestone_7_acceptance(tmp_path: Path) -> None:
     table = Table.open(tmp_path / "summit.db", "eu", "uk")
     index = table.index_store
 
@@ -122,7 +122,9 @@ def test_milestone_7_acceptance(tmp_path: Path):
     calls: list[str] = []
 
     def negotiate(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        prompt = str(messages[-1].parts[-1].content)  # type: ignore[union-attr]
+        part = messages[-1].parts[-1]
+        assert isinstance(part, UserPromptPart)
+        prompt = str(part.content)
         calls.append(prompt)
         return ModelResponse(
             parts=[

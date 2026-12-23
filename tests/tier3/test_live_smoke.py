@@ -123,7 +123,7 @@ def live_calls_allowed() -> Iterator[None]:
         yield
 
 
-def test_at_least_one_route_is_configured():
+def test_at_least_one_route_is_configured() -> None:
     """The guard: a tier-3 run where every route skipped must not report success."""
     if not any(route.configured for route in ROUTES):
         keys = ", ".join(route.key for route in ROUTES)
@@ -150,7 +150,7 @@ def test_against_a_real_provider(
     check: Callable[[Model, Path], None],
     tmp_path: Path,
     live_calls_allowed: None,
-):
+) -> None:
     model = infer_model(route.model)
     # What the route claims to cover, checked rather than trusted: an override such as
     # TIER3_OPENROUTER_MODEL=anthropic:... would otherwise make the "openrouter" route

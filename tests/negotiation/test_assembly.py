@@ -42,7 +42,9 @@ def _scopes(context: Context) -> set[str]:
 
 
 @pytest.mark.parametrize("party", PARTIES)
-def test_a_party_is_shown_no_belief_from_another_partys_private_scope(table: Table, party: str):
+def test_a_party_is_shown_no_belief_from_another_partys_private_scope(
+    table: Table, party: str
+) -> None:
     """A party is shown only what it believes, asserted on what the prompt was built from."""
     other = next(p for p in PARTIES if p != party)
     clause = next(iter(table.clauses))
@@ -56,7 +58,7 @@ def test_a_party_is_shown_no_belief_from_another_partys_private_scope(table: Tab
         assert all(s == held(party) or s.endswith(":stated") for s in scopes)
 
 
-def test_the_summarizer_is_never_shown_a_private_remark(table: Table):
+def test_the_summarizer_is_never_shown_a_private_remark(table: Table) -> None:
     """
     The chronicle's prose goes to every party, so it may be built only from what all saw.
 
@@ -76,7 +78,7 @@ def test_the_summarizer_is_never_shown_a_private_remark(table: Table):
     assert not read & remarks
 
 
-def test_summaries_reach_a_party_labelled_as_prose(table: Table):
+def test_summaries_reach_a_party_labelled_as_prose(table: Table) -> None:
     context = proposing(table.view("eu").settled(), "uk", next(iter(table.clauses)))
 
     recap = [p for p in context.parts if p.slot == "recap"]
@@ -86,7 +88,7 @@ def test_summaries_reach_a_party_labelled_as_prose(table: Table):
     assert "advisory prose, not canon" in render_proposing(context)
 
 
-def test_the_same_position_shows_a_party_the_same_thing(table: Table):
+def test_the_same_position_shows_a_party_the_same_thing(table: Table) -> None:
     clause = next(iter(table.clauses))
     first = proposing(table.view("uk").settled(), "eu", clause)
     second = proposing(table.view("uk").settled(), "eu", clause)
@@ -95,7 +97,7 @@ def test_the_same_position_shows_a_party_the_same_thing(table: Table):
     assert render_proposing(first) == render_proposing(second)
 
 
-def test_a_settled_view_refuses_to_read_after_the_log_moves(tmp_path: Path):
+def test_a_settled_view_refuses_to_read_after_the_log_moves(tmp_path: Path) -> None:
     """A context half from before an event and half from after it describes no moment."""
     table = _replayed(tmp_path / "moving.db")
     try:
@@ -115,7 +117,7 @@ def test_a_settled_view_refuses_to_read_after_the_log_moves(tmp_path: Path):
         table.close()
 
 
-def test_a_settled_view_reads_on_when_the_log_moves_without_a_belief(tmp_path: Path):
+def test_a_settled_view_reads_on_when_the_log_moves_without_a_belief(tmp_path: Path) -> None:
     """Tabling a clause changes no belief, so the view still describes its moment."""
     table = _replayed(tmp_path / "moving.db")
     try:

@@ -86,7 +86,7 @@ def scripted_unit(resolver: PinResolver) -> tuple[int, str]:
     return roll, summary
 
 
-def test_milestone_1_end_to_end(tmp_path: Path):
+def test_milestone_1_end_to_end(tmp_path: Path) -> None:
     path = tmp_path / "timeline.db"
     types = make_types()
 

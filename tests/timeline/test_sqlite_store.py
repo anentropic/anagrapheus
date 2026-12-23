@@ -30,12 +30,12 @@ def store(tmp_path: Path) -> SQLiteEventStore:
     return SQLiteEventStore(tmp_path / "timeline.db")
 
 
-def test_empty_stream(store: SQLiteEventStore):
+def test_empty_stream(store: SQLiteEventStore) -> None:
     assert store.last_seq() == 0
     assert list(store.read()) == []
 
 
-def test_append_read_round_trip(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_append_read_round_trip(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     batch = [types.pending(StepTaken(n=1)), types.pending(StepTaken(n=2))]
     assert store.append(batch) == 2
     events = list(store.read())
@@ -44,19 +44,19 @@ def test_append_read_round_trip(store: SQLiteEventStore, types: EventTypeRegistr
     assert events[0].envelope == batch[0].envelope
 
 
-def test_seq_continues_across_batches(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_seq_continues_across_batches(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     store.append([types.pending(StepTaken(n=1))])
     assert store.append([types.pending(StepTaken(n=2))]) == 2
     assert store.last_seq() == 2
 
 
-def test_read_since_and_limit(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_read_since_and_limit(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     store.append([types.pending(StepTaken(n=i)) for i in range(5)])
     assert [e.seq for e in store.read(since_seq=2)] == [3, 4, 5]
     assert [e.seq for e in store.read(since_seq=1, limit=2)] == [2, 3]
 
 
-def test_concurrency_tripwire(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_concurrency_tripwire(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     store.append([types.pending(StepTaken(n=1))])
     with pytest.raises(ConcurrencyError):
         store.append([types.pending(StepTaken(n=2))], expected_last_seq=0)
@@ -65,12 +65,12 @@ def test_concurrency_tripwire(store: SQLiteEventStore, types: EventTypeRegistry)
     assert store.append([types.pending(StepTaken(n=2))], expected_last_seq=1) == 2
 
 
-def test_empty_batch_is_a_noop(store: SQLiteEventStore):
+def test_empty_batch_is_a_noop(store: SQLiteEventStore) -> None:
     assert store.append([]) == 0
     assert store.last_seq() == 0
 
 
-def test_positions(store: SQLiteEventStore):
+def test_positions(store: SQLiteEventStore) -> None:
     assert store.read_position("counts") == 0
     store.commit_position("counts", 7)
     assert store.read_position("counts") == 7
@@ -79,7 +79,7 @@ def test_positions(store: SQLiteEventStore):
     assert store.read_position("other") == 0
 
 
-def test_persistence_across_reopen(tmp_path: Path, types: EventTypeRegistry):
+def test_persistence_across_reopen(tmp_path: Path, types: EventTypeRegistry) -> None:
     path = tmp_path / "timeline.db"
     first = SQLiteEventStore(path)
     first.append([types.pending(StepTaken(n=1))])
@@ -92,7 +92,9 @@ def test_persistence_across_reopen(tmp_path: Path, types: EventTypeRegistry):
     assert [e.payload for e in second.read()] == [{"n": 1}]
 
 
-def test_atomicity_under_midbatch_failure(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_atomicity_under_midbatch_failure(
+    store: SQLiteEventStore, types: EventTypeRegistry
+) -> None:
     good = types.pending(StepTaken(n=1))
     duplicate_id = good.model_copy()  # same event_id violates the UNIQUE constraint
     with pytest.raises(sqlite3.IntegrityError):
@@ -103,7 +105,7 @@ def test_atomicity_under_midbatch_failure(store: SQLiteEventStore, types: EventT
 
 def test_nested_failure_rolls_back_only_its_savepoint(
     store: SQLiteEventStore, types: EventTypeRegistry
-):
+) -> None:
     """A caught nested failure must not let the outer commit persist partial writes."""
     store.append([types.pending(StepTaken(n=1))])
     good = types.pending(StepTaken(n=2))

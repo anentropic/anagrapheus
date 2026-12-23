@@ -45,7 +45,7 @@ def _positions(table: Table, clause: str = "fisheries") -> tuple[uuid.UUID, uuid
     return uk, fisheries
 
 
-def test_three_questions_from_two_stored_scopes_and_one_derived_model(table: Table):
+def test_three_questions_from_two_stored_scopes_and_one_derived_model(table: Table) -> None:
     """
     The point of the whole domain, in one assertion.
 
@@ -68,7 +68,7 @@ def test_three_questions_from_two_stored_scopes_and_one_derived_model(table: Tab
     assert [(d.held, d.reference) for d in scepticism] == [("hold_firm", "never")]
 
 
-def test_the_own_gap_query_is_one_only_that_party_can_run(table: Table):
+def test_the_own_gap_query_is_one_only_that_party_can_run(table: Table) -> None:
     """
     The asymmetry that makes the domain strategic rather than merely multi-party.
 
@@ -85,7 +85,7 @@ def test_the_own_gap_query_is_one_only_that_party_can_run(table: Table):
     )
 
 
-def test_a_belief_id_is_shared_across_scopes_deliberately(table: Table):
+def test_a_belief_id_is_shared_across_scopes_deliberately(table: Table) -> None:
     """
     One proposition, one belief id, however many holders.
 
@@ -121,7 +121,7 @@ def test_a_belief_id_is_shared_across_scopes_deliberately(table: Table):
     )
 
 
-def test_a_scope_that_never_held_the_belief_is_absent_not_disagreeing(table: Table):
+def test_a_scope_that_never_held_the_belief_is_absent_not_disagreeing(table: Table) -> None:
     """An absence is not a contradiction — the distinction `divergence` draws."""
     _positions(table)
 
@@ -129,7 +129,7 @@ def test_a_scope_that_never_held_the_belief_is_absent_not_disagreeing(table: Tab
     assert table.misreading("eu", "eu") == []
 
 
-def test_scope_names_round_trip_to_their_party(table: Table):
+def test_scope_names_round_trip_to_their_party(table: Table) -> None:
     """`party_of` is what makes a re-key able to report which holder it touched."""
     assert party_of(held("uk")) == "uk"
     assert party_of(stated("eu")) == "eu"

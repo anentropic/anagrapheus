@@ -48,7 +48,7 @@ class Answer(BaseModel):
     city: str
 
 
-def test_milestone_4_acceptance(tmp_path: Path):
+def test_milestone_4_acceptance(tmp_path: Path) -> None:
     path = tmp_path / "agent.db"
     types = EventTypeRegistry()
     register_builtin_events(types)
@@ -106,7 +106,7 @@ def test_milestone_4_acceptance(tmp_path: Path):
     assert replay.divergence is None
 
 
-def test_a_changed_question_is_announced_rather_than_replayed(tmp_path: Path):
+def test_a_changed_question_is_announced_rather_than_replayed(tmp_path: Path) -> None:
     """
     The honest half of best-effort replay, with a real agent.
 

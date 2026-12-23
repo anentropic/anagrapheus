@@ -21,13 +21,12 @@ from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Literal, Self, cast
 
-from pydantic import BaseModel
-
 from anagrapheus.timeline._canonical import Json, concrete_json
 from anagrapheus.timeline.envelope import DomainEvent, StoredEvent
 from anagrapheus.timeline.errors import PinInFlight, TimelineError, UpcastGap
 from anagrapheus.timeline.pins import PinKey, PinPromoted, _in_flight, _KeyGate
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
+from anagrapheus.typed import CheckedModel
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable
@@ -46,7 +45,7 @@ _log = logging.getLogger(__name__)
 type ExtractFn = Callable[[StoredEvent, DomainEvent], tuple[PinKey, Json] | None]
 
 
-class Divergence(BaseModel, frozen=True):
+class Divergence(CheckedModel, frozen=True):
     """Where a replay stopped being a replay: the first key with no pinned result."""
 
     missed_key: str

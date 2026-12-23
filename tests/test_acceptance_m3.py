@@ -59,7 +59,9 @@ PREDICATES = (
 )
 
 
-def open_stack(path: Path, types: EventTypeRegistry, predicates: PredicateRegistry):
+def open_stack(
+    path: Path, types: EventTypeRegistry, predicates: PredicateRegistry
+) -> tuple[SQLiteEventStore, BeliefFold, Projector, IdentityRegistry, BeliefIndex]:
     """Everything wired over one file, as a composition root would do it."""
     store = SQLiteEventStore(path)
     identity_store = SQLiteIdentityStore(store.connection)
@@ -78,7 +80,7 @@ def open_stack(path: Path, types: EventTypeRegistry, predicates: PredicateRegist
     )
 
 
-def test_milestone_3_acceptance(tmp_path: Path):
+def test_milestone_3_acceptance(tmp_path: Path) -> None:
     path = tmp_path / "agent.db"
     types = EventTypeRegistry()
     register_builtin_events(types)
@@ -203,7 +205,7 @@ def test_milestone_3_acceptance(tmp_path: Path):
     store.close()
 
 
-def test_the_relational_trap_is_unrepresentable(tmp_path: Path):
+def test_the_relational_trap_is_unrepresentable(tmp_path: Path) -> None:
     """
     Keying a relation on one side only, ruled out from both ends.
 

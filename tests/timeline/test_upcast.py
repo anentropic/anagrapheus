@@ -42,7 +42,7 @@ def upcasts() -> UpcastRegistry:
     return reg
 
 
-def test_decorator_registers_and_returns_fn():
+def test_decorator_registers_and_returns_fn() -> None:
     reg = UpcastRegistry()
 
     def widen(payload: dict[str, JsonValue]) -> dict[str, JsonValue]:
@@ -53,32 +53,32 @@ def test_decorator_registers_and_returns_fn():
         reg.register("demo", "Step", 1, widen)
 
 
-def test_chain_applies_in_order(upcasts: UpcastRegistry):
+def test_chain_applies_in_order(upcasts: UpcastRegistry) -> None:
     version, payload = upcasts.apply(EventKey("demo", "Step", 1), {"n": 1}, target_version=3)
     assert version == 3
     assert payload == {"n": 1, "label": "step-1", "source": "upcast"}
 
 
-def test_already_latest_is_untouched(upcasts: UpcastRegistry):
+def test_already_latest_is_untouched(upcasts: UpcastRegistry) -> None:
     version, payload = upcasts.apply(EventKey("demo", "Step", 3), {"n": 1}, target_version=3)
     assert (version, payload) == (3, {"n": 1})
 
 
-def test_gap_raises(types: EventTypeRegistry):
+def test_gap_raises(types: EventTypeRegistry) -> None:
     sparse = UpcastRegistry()
     sparse.register("demo", "Step", 2, lambda p: p)  # v1 step missing
     with pytest.raises(UpcastGap):
         sparse.apply(EventKey("demo", "Step", 1), {"n": 1}, target_version=3)
 
 
-def test_duplicate_upcast_raises(upcasts: UpcastRegistry):
+def test_duplicate_upcast_raises(upcasts: UpcastRegistry) -> None:
     with pytest.raises(DuplicateEventType):
         upcasts.register("demo", "Step", 1, lambda p: p)
 
 
 def test_reader_upcasts_and_decodes(
     tmp_path: Path, types: EventTypeRegistry, upcasts: UpcastRegistry
-):
+) -> None:
     store = SQLiteEventStore(tmp_path / "t.db")
     store.append([types.pending(StepV1(n=7))])
 
@@ -90,7 +90,7 @@ def test_reader_upcasts_and_decodes(
 
 def test_stored_payload_never_rewritten(
     tmp_path: Path, types: EventTypeRegistry, upcasts: UpcastRegistry
-):
+) -> None:
     store = SQLiteEventStore(tmp_path / "t.db")
     store.append([types.pending(StepV1(n=7))])
     reader = EventReader(store, upcasts, types)
@@ -103,7 +103,7 @@ def test_stored_payload_never_rewritten(
 
 def test_an_upcast_copy_drops_the_stored_hash(
     tmp_path: Path, types: EventTypeRegistry, upcasts: UpcastRegistry
-):
+) -> None:
     """The stored hash covers the stored payload, so an upcast copy carries none."""
     store = SQLiteEventStore(tmp_path / "t.db")
     store.append([types.pending(StepV1(n=1)), types.pending(StepV3(n=2, label="x", source="y"))])

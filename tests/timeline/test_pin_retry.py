@@ -47,7 +47,7 @@ def ledger(tmp_path: Path) -> PinLedger:
     return PinLedger(SQLiteEventStore(tmp_path / "t.db"), types)
 
 
-def test_same_call_retried_consumes_entropy_once(ledger: PinLedger):
+def test_same_call_retried_consumes_entropy_once(ledger: PinLedger) -> None:
     caller = ScriptedCaller()
     key = pin_key("model_call", {"task": "summarize", "subject": "doc-7"})
 
@@ -65,7 +65,7 @@ def test_same_call_retried_consumes_entropy_once(ledger: PinLedger):
     assert outcomes == ["answer #1"] * 4  # answers #2..#4 were never drawn
 
 
-def test_materially_different_call_draws_fresh(ledger: PinLedger):
+def test_materially_different_call_draws_fresh(ledger: PinLedger) -> None:
     caller = ScriptedCaller()
 
     first = ledger.resolve(
@@ -85,7 +85,7 @@ def test_materially_different_call_draws_fresh(ledger: PinLedger):
     assert (first, second) == ("answer #1", "answer #2")
 
 
-def test_reinterpretation_never_refetches(ledger: PinLedger):
+def test_reinterpretation_never_refetches(ledger: PinLedger) -> None:
     """Changing how the answer is read reuses the pinned raw — the anti-fishing rule."""
     caller = ScriptedCaller()
     key = pin_key("model_call", {"task": "classify", "subject": "doc-7"})

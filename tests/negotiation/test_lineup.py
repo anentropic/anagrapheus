@@ -40,7 +40,7 @@ def _named(spec: str) -> Model:
 # -- parsing ------------------------------------------------------------------------------
 
 
-def test_the_most_specific_slot_wins():
+def test_the_most_specific_slot_wins() -> None:
     lineup = Lineup.parse(
         ["base", "update=reader", "eu.propose=eu-proposer"],
         resolve=_named,
@@ -64,7 +64,7 @@ def test_the_most_specific_slot_wins():
 )
 def test_a_lineup_that_reads_differently_from_how_it_runs_is_refused(
     specs: list[str], complaint: str
-):
+) -> None:
     """
     Each of these would otherwise run — just not as written.
 
@@ -76,7 +76,7 @@ def test_a_lineup_that_reads_differently_from_how_it_runs_is_refused(
         Lineup.parse(specs, resolve=_named)
 
 
-def test_a_party_that_is_not_seated_is_refused_before_any_draw(tmp_path: Path):
+def test_a_party_that_is_not_seated_is_refused_before_any_draw(tmp_path: Path) -> None:
     """``ue.propose`` is a typo that runs: the EU gets the default, silently."""
     drawn: list[str] = []
     lineup = Lineup(
@@ -90,13 +90,15 @@ def test_a_party_that_is_not_seated_is_refused_before_any_draw(tmp_path: Path):
     assert not (tmp_path / "typo.db").exists(), "refused before the table was opened"
 
 
-def test_the_constructor_refuses_a_role_that_does_not_exist():
+def test_the_constructor_refuses_a_role_that_does_not_exist() -> None:
     """``Lineup`` is public: built directly, a misspelt role must not run either."""
     with pytest.raises(LineupError, match="no such role: updaet"):
         Lineup(default=scripted(), roles=cast("dict[Role, Model]", {"updaet": scripted()}))
 
 
-def test_a_failed_negotiation_closes_its_table(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_a_failed_negotiation_closes_its_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A run that raises returns no ``Negotiation``, so ``negotiate`` must close it."""
     closed: list[Table] = []
 
@@ -129,7 +131,7 @@ def _offers(run: Negotiation) -> list[tuple[int, str, bool]]:
     return [(r.number, t.party, t.offer.concede) for r in run.rounds for t in r.turns]
 
 
-def test_swapping_one_role_draws_only_that_role(tmp_path: Path):
+def test_swapping_one_role_draws_only_that_role(tmp_path: Path) -> None:
     """
     Replay a recorded run with the update role on a different model: only it draws.
 
@@ -191,7 +193,7 @@ def test_swapping_one_role_draws_only_that_role(tmp_path: Path):
         again.table.close()
 
 
-def test_a_different_update_model_changes_the_negotiation(tmp_path: Path):
+def test_a_different_update_model_changes_the_negotiation(tmp_path: Path) -> None:
     """
     A contender that reads every opponent as immovable, in the update role only.
 

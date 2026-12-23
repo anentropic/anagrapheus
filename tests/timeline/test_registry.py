@@ -15,7 +15,7 @@ class OtherEvent(DomainEvent, frozen=True):
     label: str
 
 
-def test_register_and_decode_round_trip():
+def test_register_and_decode_round_trip() -> None:
     registry = EventTypeRegistry()
     registry.register(EventKey("demo", "StepTaken", 1), StepTaken)
     pending = registry.pending(StepTaken(n=3))
@@ -26,7 +26,7 @@ def test_register_and_decode_round_trip():
     assert decoded == StepTaken(n=3)
 
 
-def test_decorator_registration():
+def test_decorator_registration() -> None:
     registry = EventTypeRegistry()
 
     @registry.event("demo", "Other")
@@ -36,31 +36,31 @@ def test_decorator_registration():
     assert registry.key_for(Local) == EventKey("demo", "Other", 1)
 
 
-def test_duplicate_key_raises():
+def test_duplicate_key_raises() -> None:
     registry = EventTypeRegistry()
     registry.register(EventKey("demo", "StepTaken", 1), StepTaken)
     with pytest.raises(DuplicateEventType):
         registry.register(EventKey("demo", "StepTaken", 1), OtherEvent)
 
 
-def test_duplicate_model_raises():
+def test_duplicate_model_raises() -> None:
     registry = EventTypeRegistry()
     registry.register(EventKey("demo", "StepTaken", 1), StepTaken)
     with pytest.raises(DuplicateEventType):
         registry.register(EventKey("demo", "StepTaken", 2), StepTaken)
 
 
-def test_unregistered_model_raises():
+def test_unregistered_model_raises() -> None:
     with pytest.raises(UnknownEventType):
         EventTypeRegistry().pending(StepTaken(n=1))
 
 
-def test_unknown_key_raises_on_decode():
+def test_unknown_key_raises_on_decode() -> None:
     with pytest.raises(UnknownEventType):
         EventTypeRegistry().decode(EventKey("demo", "Nope", 1), {})
 
 
-def test_latest_version():
+def test_latest_version() -> None:
     registry = EventTypeRegistry()
     registry.register(EventKey("demo", "StepTaken", 1), StepTaken)
     registry.register(EventKey("demo", "StepTaken", 2), OtherEvent)
@@ -69,7 +69,7 @@ def test_latest_version():
         registry.latest_version("demo", "Missing")
 
 
-def test_causation_and_correlation_pass_through():
+def test_causation_and_correlation_pass_through() -> None:
     import uuid
 
     registry = EventTypeRegistry()
@@ -80,7 +80,7 @@ def test_causation_and_correlation_pass_through():
     assert pending.envelope.correlation_id == corr
 
 
-def test_reserved_namespace_rejected_publicly():
+def test_reserved_namespace_rejected_publicly() -> None:
     from anagrapheus.timeline.pins import register_builtin_events
     from anagrapheus.timeline.registry import RESERVED_NAMESPACE
 

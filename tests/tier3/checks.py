@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from pydantic import BaseModel
 from pydantic_ai import Agent
@@ -132,6 +132,7 @@ class _LookUpFirst(AbstractCapability[None]):
     from memory would make this check pass having tested nothing multi-step at all.
     """
 
+    @override
     def get_model_settings(self) -> AgentModelSettings[None]:
         def per_step(ctx: RunContext[None]) -> ModelSettings:
             return {"tool_choice": ["lookup"]} if ctx.run_step == 1 else {}

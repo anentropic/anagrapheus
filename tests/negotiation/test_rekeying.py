@@ -23,15 +23,17 @@ from anagrapheus.identity import merge, split
 if TYPE_CHECKING:
     from examples.negotiation.table import Table
 
+    from anagrapheus.beliefs.rekey import BeliefRekey
 
-def _plans(table: Table):
+
+def _plans(table: Table) -> list[BeliefRekey]:
     assert table.index_store is not None
     return plan_rekeys(
         table.identity.rekeys_since(0), BeliefIndex(table.index_store), table.predicates
     )
 
 
-def test_one_plan_cascades_into_every_scope_that_held_it(table: Table):
+def test_one_plan_cascades_into_every_scope_that_held_it(table: Table) -> None:
     """
     The shape of the gap, asserted as numbers: one plan, three scopes.
 
@@ -65,7 +67,7 @@ def test_one_plan_cascades_into_every_scope_that_held_it(table: Table):
     ], "and three scopes to carry it into -- in `table.scopes()` order, by party"
 
 
-def test_the_queries_still_answer_after_the_merge(table: Table):
+def test_the_queries_still_answer_after_the_merge(table: Table) -> None:
     """
     The cascade is only correct if divergence survives it.
 
@@ -113,7 +115,7 @@ def test_the_queries_still_answer_after_the_merge(table: Table):
     ]
 
 
-def test_a_split_leaves_the_choice_to_the_application(table: Table):
+def test_a_split_leaves_the_choice_to_the_application(table: Table) -> None:
     """
     `BeliefRekey.sole()` raises on a split, and that is the library being right.
 
@@ -140,7 +142,7 @@ def test_a_split_leaves_the_choice_to_the_application(table: Table):
     assert [(a.moved, a.undecided) for a in applied] == [(0, (plans[0].belief_id,))]
 
 
-def test_a_chooser_resolves_a_split(table: Table):
+def test_a_chooser_resolves_a_split(table: Table) -> None:
     """With the application's judgment supplied, the same plan lands."""
     fisheries = table.table_clause("fisheries")
     bloc = table.seat("nordic-bloc")
@@ -164,7 +166,7 @@ def test_a_chooser_resolves_a_split(table: Table):
 
 def test_a_belief_written_around_the_log_is_invisible_to_the_plan_and_the_rebuild(
     table: Table,
-):
+) -> None:
     """
     The hole that folding beliefs from the log closed, shown from the outside.
 
@@ -188,7 +190,7 @@ def test_a_belief_written_around_the_log_is_invisible_to_the_plan_and_the_rebuil
     assert table.core.get_revision_chain(belief_id) == [], "and nothing comes back"
 
 
-def test_two_merged_entities_in_one_belief_both_get_substituted(table: Table):
+def test_two_merged_entities_in_one_belief_both_get_substituted(table: Table) -> None:
     """
     Two plans for one belief id, and both substitutions must land.
 
@@ -223,7 +225,7 @@ def test_two_merged_entities_in_one_belief_both_get_substituted(table: Table):
     )
 
 
-def test_a_rekeyed_belief_can_itself_be_rekeyed_again(table: Table):
+def test_a_rekeyed_belief_can_itself_be_rekeyed_again(table: Table) -> None:
     """
     The successor must reach the entity index, or the *next* merge plans nothing.
 
@@ -258,7 +260,7 @@ def test_a_rekeyed_belief_can_itself_be_rekeyed_again(table: Table):
     assert table.predicates.belief_id("position", first, fisheries) in surviving
 
 
-def test_a_rekey_carries_the_original_stance(table: Table):
+def test_a_rekey_carries_the_original_stance(table: Table) -> None:
     """
     A re-key moves a belief; it must not quietly restate it more confidently.
 
@@ -287,7 +289,7 @@ def test_a_rekey_carries_the_original_stance(table: Table):
     assert moved.stance is Stance.suspected, "the hedge survived the re-key"
 
 
-def test_a_clause_merge_moves_the_derived_model_too(table: Table):
+def test_a_clause_merge_moves_the_derived_model_too(table: Table) -> None:
     """
     A clause merge moves the derived model too, not only the stored beliefs.
 

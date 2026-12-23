@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_the_index_answers_the_question_neither_library_can(rig: Rig):
+def test_the_index_answers_the_question_neither_library_can(rig: Rig) -> None:
     """Doxastica filters *by* a belief id; identity knows entities. Only this joins them."""
     alice, bob = uuid.uuid7(), uuid.uuid7()
     rig.commit(
@@ -31,7 +31,7 @@ def test_the_index_answers_the_question_neither_library_can(rig: Rig):
     assert rig.index.beliefs_for(uuid.uuid7()) == []
 
 
-def test_argument_order_survives_the_round_trip(rig: Rig):
+def test_argument_order_survives_the_round_trip(rig: Rig) -> None:
     """
     The argument slot is kept, not just the set of entities.
 
@@ -45,14 +45,14 @@ def test_argument_order_survives_the_round_trip(rig: Rig):
     assert rig.index.entities_of(belief_id) == (a, b)
 
 
-def test_a_belief_naming_one_entity_twice_appears_once(rig: Rig):
+def test_a_belief_naming_one_entity_twice_appears_once(rig: Rig) -> None:
     a = uuid.uuid7()
     rig.commit(rig.asserted("sibling", a, a))
 
     assert len(rig.index.beliefs_for(a)) == 1
 
 
-def test_an_unknown_belief_id_is_an_ordinary_answer(rig: Rig):
+def test_an_unknown_belief_id_is_an_ordinary_answer(rig: Rig) -> None:
     """
     An id the index has not seen is an ordinary answer, not an error.
 
@@ -62,7 +62,7 @@ def test_an_unknown_belief_id_is_an_ordinary_answer(rig: Rig):
     assert rig.index.entities_of("v1:crm:location(" + str(uuid.uuid7()) + ")") == ()
 
 
-def test_beliefs_of_a_predicate(rig: Rig):
+def test_beliefs_of_a_predicate(rig: Rig) -> None:
     a, b = uuid.uuid7(), uuid.uuid7()
     rig.commit(
         rig.asserted("location", a),
@@ -76,7 +76,7 @@ def test_beliefs_of_a_predicate(rig: Rig):
     ]
 
 
-def test_re_minting_at_a_shorter_arity_leaves_no_stale_slot(rig: Rig):
+def test_re_minting_at_a_shorter_arity_leaves_no_stale_slot(rig: Rig) -> None:
     """
     A shorter re-record leaves no orphaned argument slots.
 
@@ -92,7 +92,7 @@ def test_re_minting_at_a_shorter_arity_leaves_no_stale_slot(rig: Rig):
     assert rig.index.beliefs_for(b) == []
 
 
-def test_beliefs_for_an_entity_is_a_seek_not_a_scan(rig: Rig):
+def test_beliefs_for_an_entity_is_a_seek_not_a_scan(rig: Rig) -> None:
     """The index exists to be asked this on every merge; a scan would make it a cost."""
     plan = rig.store.connection.execute(
         """
@@ -111,7 +111,7 @@ def test_beliefs_for_an_entity_is_a_seek_not_a_scan(rig: Rig):
     ]
 
 
-def test_the_component_migrates_independently(tmp_path: Path):
+def test_the_component_migrates_independently(tmp_path: Path) -> None:
     rig = build_rig(tmp_path / "beliefs.db")
     try:
         assert component_version(rig.store.connection, COMPONENT) == LATEST_VERSION
@@ -120,7 +120,7 @@ def test_the_component_migrates_independently(tmp_path: Path):
         rig.store.close()
 
 
-def test_a_file_from_the_future_refuses_to_open(tmp_path: Path):
+def test_a_file_from_the_future_refuses_to_open(tmp_path: Path) -> None:
     path = tmp_path / "beliefs.db"
     rig = build_rig(path)
     rig.store.connection.execute(
@@ -134,7 +134,7 @@ def test_a_file_from_the_future_refuses_to_open(tmp_path: Path):
         build_rig(path)
 
 
-def test_listing_beliefs_does_not_run_a_query_per_row(rig: Rig):
+def test_listing_beliefs_does_not_run_a_query_per_row(rig: Rig) -> None:
     """
     Listing beliefs is one query, not one per row.
 

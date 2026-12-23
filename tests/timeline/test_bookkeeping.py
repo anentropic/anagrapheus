@@ -49,11 +49,11 @@ def types() -> EventTypeRegistry:
 )
 def test_every_event_the_pin_machinery_appends_is_bookkeeping(
     types: EventTypeRegistry, event: DomainEvent
-):
+) -> None:
     assert is_bookkeeping(types.pending(event).envelope)
 
 
-def test_an_application_event_is_not_bookkeeping(types: EventTypeRegistry):
+def test_an_application_event_is_not_bookkeeping(types: EventTypeRegistry) -> None:
     assert not is_bookkeeping(types.pending(StepTaken(what="a")).envelope)
 
 
@@ -65,7 +65,7 @@ def test_an_application_event_is_not_bookkeeping(types: EventTypeRegistry):
         "Forked",
     ],
 )
-def test_the_rest_of_the_reserved_namespace_is_content(types: EventTypeRegistry, name: str):
+def test_the_rest_of_the_reserved_namespace_is_content(types: EventTypeRegistry, name: str) -> None:
     """Library events that record what a run did, such as minted beliefs, are kept."""
     assert types.latest_version(RESERVED_NAMESPACE, name) == 1, "a real library event"
     envelope = Envelope(namespace=RESERVED_NAMESPACE, type=name, schema_version=1)

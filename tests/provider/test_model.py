@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from pydantic_ai.models.function import AgentInfo
 
 
-def test_the_same_call_draws_once(rig: Rig):
+def test_the_same_call_draws_once(rig: Rig) -> None:
     """
     The whole point, stated as a count.
 
@@ -43,7 +43,7 @@ def test_the_same_call_draws_once(rig: Rig):
     assert counted.count == 1
 
 
-def test_a_different_prompt_is_a_different_key(rig: Rig):
+def test_a_different_prompt_is_a_different_key(rig: Rig) -> None:
     """Reuse must not be so eager that two different questions share an answer."""
     counted = Counted(says("Lisbon"))
     agent = Agent(model=PinnedModel(counted.model(), rig.ledger))
@@ -54,7 +54,7 @@ def test_a_different_prompt_is_a_different_key(rig: Rig):
     assert counted.count == 2
 
 
-def test_the_pin_promotes_into_the_log(rig: Rig):
+def test_the_pin_promotes_into_the_log(rig: Rig) -> None:
     """A committed unit of work leaves the draw in the log as an ordinary event."""
     counted = Counted(says("Lisbon"))
     agent = Agent(model=PinnedModel(counted.model(), rig.ledger))
@@ -67,7 +67,7 @@ def test_the_pin_promotes_into_the_log(rig: Rig):
     assert promoted[0].payload["kind"] == PIN_KIND
 
 
-def test_replay_answers_without_reaching_the_model(rig: Rig):
+def test_replay_answers_without_reaching_the_model(rig: Rig) -> None:
     """
     Generation-replay, and the assertion that makes it real: **zero** model calls.
 
@@ -90,7 +90,7 @@ def test_replay_answers_without_reaching_the_model(rig: Rig):
     assert counted.count == drawn == 1
 
 
-def test_a_changed_prompt_diverges_rather_than_pretending(rig: Rig):
+def test_a_changed_prompt_diverges_rather_than_pretending(rig: Rig) -> None:
     """
     A replay that meets a key it has no answer for stops being a replay, and says so.
 
@@ -111,7 +111,7 @@ def test_a_changed_prompt_diverges_rather_than_pretending(rig: Rig):
     assert replay.divergence.kind == PIN_KIND
 
 
-def test_streaming_is_pinned_rather_than_refused_or_passed_through(rig: Rig):
+def test_streaming_is_pinned_rather_than_refused_or_passed_through(rig: Rig) -> None:
     """
     The two wrong answers, ruled out together.
 
@@ -136,7 +136,7 @@ def test_streaming_is_pinned_rather_than_refused_or_passed_through(rig: Rig):
     assert counted.opens == 1
 
 
-def test_a_tool_loop_pins_every_step(rig: Rig):
+def test_a_tool_loop_pins_every_step(rig: Rig) -> None:
     """
     Several draws in one run, so several keys — which is why the pin is per request.
 
@@ -155,7 +155,7 @@ def test_a_tool_loop_pins_every_step(rig: Rig):
     agent = Agent(model=PinnedModel(counted.model(), rig.ledger))
 
     @agent.tool_plain
-    def lookup(what: str) -> str:  # pyright: ignore[reportUnusedFunction] -- the agent calls it
+    def lookup(what: str) -> str:
         return "Portugal"
 
     result = agent.run_sync("where?")
@@ -173,7 +173,7 @@ def test_a_tool_loop_pins_every_step(rig: Rig):
     replayed = Agent(model=PinnedModel(counted.model(), replay))
 
     @replayed.tool_plain(name="lookup")
-    def lookup_on_replay(what: str) -> str:  # pyright: ignore[reportUnusedFunction]
+    def lookup_on_replay(what: str) -> str:
         return "Portugal"
 
     before = counted.count
@@ -181,7 +181,7 @@ def test_a_tool_loop_pins_every_step(rig: Rig):
     assert counted.count == before
 
 
-def test_re_interpreting_a_pin_never_re_draws(rig: Rig):
+def test_re_interpreting_a_pin_never_re_draws(rig: Rig) -> None:
     """
     The key excludes the interpretation, shown with a real ``ModelResponse``.
 

@@ -22,7 +22,7 @@ prek run --all-files  # Runs all hooks (typecheck, lint, format, test)
 
 Or run individually:
 ```bash
-uv run basedpyright  # Type checking (strict mode)
+uv run ty check      # Type checking
 uv run ruff check    # Linting
 uv run ruff format --check  # Format validation
 uv run pytest        # Test suite
@@ -47,7 +47,8 @@ Apply formatting: `uv run ruff format`
 
 ## Type Checking Notes
 
-- `reportPrivateUsage = false` in basedpyright config - tests may access private members
+- ty runs with extra rules on and warnings as errors (`[tool.ty.*]` in pyproject.toml); ruff's `ANN` rules catch unannotated parameters, which ty treats as unknown
+- Silence a ty finding with `# ty: ignore[rule] -- reason`, and only where no type hint can say it
 - Use `from __future__ import annotations` only when necessary for forward references
 - Use `TYPE_CHECKING` blocks to avoid circular imports
 
@@ -80,7 +81,7 @@ uv sync --dev
 prek run --all-files
 
 # Run quality checks individually
-uv run basedpyright && uv run ruff check && uv run ruff format --check && uv run pytest
+uv run ty check && uv run ruff check && uv run ruff format --check && uv run pytest
 
 # Auto-fix formatting and linting
 uv run ruff format && uv run ruff check --fix

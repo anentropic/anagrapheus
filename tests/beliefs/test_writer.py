@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from doxastica import MemoryCore
 
 
-def test_a_belief_is_written_under_the_minted_id(believer: Believer, core: MemoryCore):
+def test_a_belief_is_written_under_the_minted_id(believer: Believer, core: MemoryCore) -> None:
     """A caller holding the events helper never types a belief id, which is the whole point."""
     alice = uuid.uuid7()
 
@@ -28,7 +28,7 @@ def test_a_belief_is_written_under_the_minted_id(believer: Believer, core: Memor
     assert [s.value for s in held] == ["London"]
 
 
-def test_a_relational_predicate_refuses_a_substantive_value(rig: Rig, believer: Believer):
+def test_a_relational_predicate_refuses_a_substantive_value(rig: Rig, believer: Believer) -> None:
     """
     The relational trap's other face: a third party hidden in the value.
 
@@ -47,7 +47,7 @@ def test_a_relational_predicate_refuses_a_substantive_value(rig: Rig, believer: 
     believer.revise("knows", (alice, bob), True)
 
 
-def test_a_stance_is_not_a_value_even_for_a_relational_predicate(rig: Rig):
+def test_a_stance_is_not_a_value_even_for_a_relational_predicate(rig: Rig) -> None:
     """
     A grade is not a value.
 
@@ -62,33 +62,33 @@ def test_a_stance_is_not_a_value_even_for_a_relational_predicate(rig: Rig):
         rig.events.revise("agent", "knows", (alice, bob), Stance.suspected)
 
 
-def test_the_stance_argument_survives_the_log(believer: Believer):
+def test_the_stance_argument_survives_the_log(believer: Believer) -> None:
     """The stance travels by name, doxastica's own wire form, and comes back as the enum."""
     state = believer.revise("knows", (uuid.uuid7(), uuid.uuid7()), True, stance=Stance.suspected)
 
     assert state.stance is Stance.suspected
 
 
-def test_a_functional_predicate_takes_any_json_value(believer: Believer):
+def test_a_functional_predicate_takes_any_json_value(believer: Believer) -> None:
     """``location(alice)`` is answered by a place; the value is opaque to us all."""
     state = believer.revise("location", (uuid.uuid7(),), {"city": "London", "since": 2019})
 
     assert state.value == {"city": "London", "since": 2019}
 
 
-def test_a_value_the_log_cannot_carry_is_refused_before_append(rig: Rig):
+def test_a_value_the_log_cannot_carry_is_refused_before_append(rig: Rig) -> None:
     """The value is in the event now, so a value that is not JSON never becomes one."""
     with pytest.raises(ValueError, match="value"):
         rig.events.revise("agent", "location", (uuid.uuid7(),), object())
 
 
-def test_the_wrong_arity_is_refused_before_append(rig: Rig):
+def test_the_wrong_arity_is_refused_before_append(rig: Rig) -> None:
     with pytest.raises(WrongArity):
         rig.events.revise("agent", "knows", (uuid.uuid7(),), True)
     assert rig.store.last_seq() == 0
 
 
-def test_a_declared_vocabulary_is_held_on_every_write(rig: Rig, believer: Believer):
+def test_a_declared_vocabulary_is_held_on_every_write(rig: Rig, believer: Believer) -> None:
     """
     Two spellings of one answer cannot become two answers.
 
@@ -109,7 +109,7 @@ def test_a_declared_vocabulary_is_held_on_every_write(rig: Rig, believer: Believ
 
 def test_revising_a_relational_belief_leaves_the_other_party_alone(
     believer: Believer, core: MemoryCore
-):
+) -> None:
     """
     Keying a relation on one side only, shown to be unrepresentable.
 
@@ -127,7 +127,7 @@ def test_revising_a_relational_belief_leaves_the_other_party_alone(
     assert all(s.status == "active" for s in held)
 
 
-def test_a_scope_is_a_holder_not_a_database(believer: Believer, core: MemoryCore):
+def test_a_scope_is_a_holder_not_a_database(believer: Believer, core: MemoryCore) -> None:
     """Two holders believing different things about one entity is ordinary, not a conflict."""
     alice = uuid.uuid7()
 
@@ -138,7 +138,7 @@ def test_a_scope_is_a_holder_not_a_database(believer: Believer, core: MemoryCore
     assert [s.value for s in core.query_scope("rumour", BeliefFilter())] == ["Paris"]
 
 
-def test_the_source_is_the_belief_event_and_the_cause_is_its_envelopes(rig: Rig):
+def test_the_source_is_the_belief_event_and_the_cause_is_its_envelopes(rig: Rig) -> None:
     """
     A belief's ``source_event_id`` is the event it was folded from; *why* is the envelope's.
 
@@ -160,7 +160,7 @@ def test_the_source_is_the_belief_event_and_the_cause_is_its_envelopes(rig: Rig)
     assert stored.envelope.causation_id == caused_by
 
 
-def test_contract_retracts_the_minted_id(believer: Believer, core: MemoryCore):
+def test_contract_retracts_the_minted_id(believer: Believer, core: MemoryCore) -> None:
     alice = uuid.uuid7()
     believer.revise("location", (alice,), "London")
 
@@ -172,7 +172,7 @@ def test_contract_retracts_the_minted_id(believer: Believer, core: MemoryCore):
     ] == ["retracted"]
 
 
-def test_a_belief_event_reaches_the_index_with_nothing_else_to_append(rig: Rig):
+def test_a_belief_event_reaches_the_index_with_nothing_else_to_append(rig: Rig) -> None:
     """
     The gap that made the old writer a trap, closed by having nothing left to forget.
 

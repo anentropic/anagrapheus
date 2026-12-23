@@ -34,20 +34,20 @@ def types() -> EventTypeRegistry:
     return registry
 
 
-def test_establish_returns_the_id_it_minted(types: EventTypeRegistry):
+def test_establish_returns_the_id_it_minted(types: EventTypeRegistry) -> None:
     entity_id, event = establish(types, "alice@corp", provenance="signup")
     assert event.envelope.namespace == RESERVED_NAMESPACE
     assert event.payload["entity_id"] == str(entity_id)
     assert event.payload["first_surface_form"] == "alice@corp"
 
 
-def test_establish_accepts_an_id_you_already_hold(types: EventTypeRegistry):
+def test_establish_accepts_an_id_you_already_hold(types: EventTypeRegistry) -> None:
     given = UUID(int=42)
     entity_id, _ = establish(types, "alice", provenance="x", entity_id=given)
     assert entity_id == given
 
 
-def test_decisions_carry_a_correlation_id(types: EventTypeRegistry):
+def test_decisions_carry_a_correlation_id(types: EventTypeRegistry) -> None:
     run = uuid.uuid7()
     _, event = establish(types, "alice", provenance="x", correlation_id=run)
     assert event.envelope.correlation_id == run
@@ -59,7 +59,7 @@ def test_decisions_carry_a_correlation_id(types: EventTypeRegistry):
     )
 
 
-def test_alias_and_split_serialize_their_shapes(types: EventTypeRegistry):
+def test_alias_and_split_serialize_their_shapes(types: EventTypeRegistry) -> None:
     entity_id = UUID(int=1)
     aliased = alias(types, entity_id, "Alice", "suspected")
     assert aliased.payload["stance"] == "suspected"
@@ -69,7 +69,7 @@ def test_alias_and_split_serialize_their_shapes(types: EventTypeRegistry):
     assert carved_event.payload["into"] == [{"entity_id": str(carved), "surface_forms": ["Alice"]}]
 
 
-def test_unpinned_mint_draws_a_fresh_id_every_time():
+def test_unpinned_mint_draws_a_fresh_id_every_time() -> None:
     material = {"surface_form": "alice@corp"}
     assert mint_entity_id(material) != mint_entity_id(material)
 
@@ -79,7 +79,7 @@ def _establish_under(resolver: PinResolver) -> UUID:
     return mint_entity_id({"surface_form": "alice@corp", "provenance": "signup"}, resolver=resolver)
 
 
-def test_a_pinned_mint_replays_to_the_same_entity(tmp_path: Path, types: EventTypeRegistry):
+def test_a_pinned_mint_replays_to_the_same_entity(tmp_path: Path, types: EventTypeRegistry) -> None:
     """
     The reason minting is pinnable at all.
 
@@ -101,7 +101,7 @@ def test_a_pinned_mint_replays_to_the_same_entity(tmp_path: Path, types: EventTy
 
 def test_an_unpinned_mint_does_not_agree_with_the_original(
     tmp_path: Path, types: EventTypeRegistry
-):
+) -> None:
     """The caveat, asserted rather than assumed."""
     store = SQLiteEventStore(tmp_path / "live.db")
     try:
@@ -114,7 +114,7 @@ def test_an_unpinned_mint_does_not_agree_with_the_original(
     assert mint_entity_id({"surface_form": "alice@corp", "provenance": "signup"}) != live
 
 
-def test_the_pin_key_is_scoped_to_entities(tmp_path: Path, types: EventTypeRegistry):
+def test_the_pin_key_is_scoped_to_entities(tmp_path: Path, types: EventTypeRegistry) -> None:
     store = SQLiteEventStore(tmp_path / "live.db")
     try:
         ledger = PinLedger(store, types)
@@ -128,7 +128,9 @@ def test_the_pin_key_is_scoped_to_entities(tmp_path: Path, types: EventTypeRegis
     assert promoted[0].payload["kind"] == ENTITY_PIN_KIND
 
 
-def test_different_material_mints_a_different_entity(tmp_path: Path, types: EventTypeRegistry):
+def test_different_material_mints_a_different_entity(
+    tmp_path: Path, types: EventTypeRegistry
+) -> None:
     """Two distinct entities established in one unit of work must not share an id."""
     store = SQLiteEventStore(tmp_path / "live.db")
     try:
@@ -141,7 +143,7 @@ def test_different_material_mints_a_different_entity(tmp_path: Path, types: Even
     assert first != second
 
 
-def test_establish_threads_the_resolver_through(tmp_path: Path, types: EventTypeRegistry):
+def test_establish_threads_the_resolver_through(tmp_path: Path, types: EventTypeRegistry) -> None:
     store = SQLiteEventStore(tmp_path / "live.db")
     try:
         ledger = PinLedger(store, types)
@@ -163,7 +165,7 @@ def test_establish_threads_the_resolver_through(tmp_path: Path, types: EventType
 
 def test_two_records_sharing_a_form_and_provenance_collide_by_default(
     tmp_path: Path, types: EventTypeRegistry
-):
+) -> None:
     """
     A discriminator separates records that share a name and a source.
 
@@ -196,7 +198,7 @@ def test_two_records_sharing_a_form_and_provenance_collide_by_default(
     assert first not in (second, third)
 
 
-def test_supplied_material_still_replays(tmp_path: Path, types: EventTypeRegistry):
+def test_supplied_material_still_replays(tmp_path: Path, types: EventTypeRegistry) -> None:
     """A discriminator has to be stable across runs, so it must replay like any pin."""
     material = {"record": "crm-4821"}
     store = SQLiteEventStore(tmp_path / "live.db")

@@ -11,7 +11,7 @@ from anagrapheus.timeline.errors import UnknownEventType
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
 
 
-def test_import():
+def test_import() -> None:
     assert hasattr(anagrapheus, "__all__")
 
 
@@ -36,7 +36,7 @@ def _registered(registry: EventTypeRegistry) -> set[str]:
     return types
 
 
-def test_top_level_registers_every_subpackages_events():
+def test_top_level_registers_every_subpackages_events() -> None:
     registry = EventTypeRegistry()
     anagrapheus.register_builtin_events(registry)
 
@@ -53,7 +53,7 @@ def test_top_level_registers_every_subpackages_events():
     }
 
 
-def test_registering_one_subpackage_leaves_the_others_undecodable():
+def test_registering_one_subpackage_leaves_the_others_undecodable() -> None:
     """The failure the top-level helper exists to prevent."""
     registry = EventTypeRegistry()
     timeline.register_builtin_events(registry)
@@ -64,7 +64,7 @@ def test_registering_one_subpackage_leaves_the_others_undecodable():
         registry.decode(EventKey(RESERVED_NAMESPACE, "established", 1), {})
 
 
-def test_the_helper_is_not_idempotent():
+def test_the_helper_is_not_idempotent() -> None:
     """Duplicate registration is a loud import-time error, by design."""
     registry = EventTypeRegistry()
     anagrapheus.register_builtin_events(registry)

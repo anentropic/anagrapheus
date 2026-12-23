@@ -40,7 +40,7 @@ def build(path: Path) -> tuple[SQLiteEventStore, EventTypeRegistry, PinLedger]:
     return store, types, PinLedger(store, types)
 
 
-def test_concurrent_draws_on_one_key_run_the_effect_once(tmp_path: Path):
+def test_concurrent_draws_on_one_key_run_the_effect_once(tmp_path: Path) -> None:
     """
     The promise the whole layer rests on: the effect happens once.
 
@@ -72,7 +72,7 @@ def test_concurrent_draws_on_one_key_run_the_effect_once(tmp_path: Path):
     assert results == ["draw 1"] * 5
 
 
-def test_concurrent_draws_on_different_keys_still_run_in_parallel(tmp_path: Path):
+def test_concurrent_draws_on_different_keys_still_run_in_parallel(tmp_path: Path) -> None:
     """
     Coalescing must be per key, not a global lock.
 
@@ -109,7 +109,7 @@ def test_concurrent_draws_on_different_keys_still_run_in_parallel(tmp_path: Path
     assert peak == 4
 
 
-def test_replay_record_mode_coalesces_too(tmp_path: Path):
+def test_replay_record_mode_coalesces_too(tmp_path: Path) -> None:
     """Record mode pins a fresh draw, so it has the same gap and needs the same fix."""
     store, types, ledger = build(tmp_path / "a.db")
     try:
@@ -136,7 +136,7 @@ def test_replay_record_mode_coalesces_too(tmp_path: Path):
 
 
 @pytest.mark.parametrize("count", [2, 8])
-def test_the_scratch_never_sees_a_duplicate_insert(tmp_path: Path, count: int):
+def test_the_scratch_never_sees_a_duplicate_insert(tmp_path: Path, count: int) -> None:
     """
     The symptom that surfaced first: the second writer hit the primary key.
 
@@ -179,7 +179,7 @@ def _record_mode(
 @pytest.mark.parametrize("make", [_ledger, _record_mode], ids=["ledger", "record-replay"])
 def test_a_synchronous_resolve_refuses_a_key_being_drawn(
     tmp_path: Path, make: Callable[[SQLiteEventStore, EventTypeRegistry, PinLedger], PinResolver]
-):
+) -> None:
     """
     A plain ``resolve`` cannot wait for an awaited draw on its key, so it must not draw.
 

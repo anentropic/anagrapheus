@@ -40,8 +40,10 @@ from .conftest import Rig, build_predicates, build_rig
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from anagrapheus.beliefs import PredicateRegistry
 
-def test_a_merge_computes_one_successor_per_affected_belief(rig: Rig):
+
+def test_a_merge_computes_one_successor_per_affected_belief(rig: Rig) -> None:
     """
     A merge's re-keys are computed outright, not left for the caller to work out.
 
@@ -70,7 +72,7 @@ def test_a_merge_computes_one_successor_per_affected_belief(rig: Rig):
     assert all(rig.predicates.belief_id("location", other) != p.belief_id for p in plans)
 
 
-def test_a_split_yields_a_candidate_per_product_and_refuses_to_choose(rig: Rig):
+def test_a_split_yields_a_candidate_per_product_and_refuses_to_choose(rig: Rig) -> None:
     """
     A split states the set and refuses to pick from it.
 
@@ -99,7 +101,7 @@ def test_a_split_yields_a_candidate_per_product_and_refuses_to_choose(rig: Rig):
         plans[0].sole()
 
 
-def test_the_rows_of_one_split_are_one_plan_not_several(rig: Rig):
+def test_the_rows_of_one_split_are_one_plan_not_several(rig: Rig) -> None:
     """
     Identity reports a split as several rows sharing a ``from_entity``.
 
@@ -123,7 +125,7 @@ def test_the_rows_of_one_split_are_one_plan_not_several(rig: Rig):
     assert len(plans[0].candidates) == 3
 
 
-def test_an_unordered_predicate_is_re_sorted_after_substitution(rig: Rig):
+def test_an_unordered_predicate_is_re_sorted_after_substitution(rig: Rig) -> None:
     """
     A substitution can move an entity in the sort order.
 
@@ -145,7 +147,7 @@ def test_an_unordered_predicate_is_re_sorted_after_substitution(rig: Rig):
     assert plans[0].sole() == rig.predicates.belief_id("sibling", kept, a)
 
 
-def test_merging_the_two_entities_of_one_belief_keeps_its_arity(rig: Rig):
+def test_merging_the_two_entities_of_one_belief_keeps_its_arity(rig: Rig) -> None:
     """
     ``sibling(a, b)`` with ``b`` absorbed into ``a`` becomes ``sibling(a, a)``.
 
@@ -165,7 +167,7 @@ def test_merging_the_two_entities_of_one_belief_keeps_its_arity(rig: Rig):
     assert plans[0].sole() == rig.predicates.belief_id("sibling", a, a)
 
 
-def test_a_belief_this_registry_cannot_re_mint_is_reported_not_skipped(rig: Rig):
+def test_a_belief_this_registry_cannot_re_mint_is_reported_not_skipped(rig: Rig) -> None:
     """
     A belief the caller cannot re-key is a real gap in the cascade.
 
@@ -196,13 +198,13 @@ def _index_foreign(rig: Rig, predicate: str, *entity_ids: uuid.UUID) -> None:
         rig.index_store.minted(BeliefRow(other.render(minted), predicate, minted.entity_ids, 1))
 
 
-def _registry_without_location():
+def _registry_without_location() -> PredicateRegistry:
     from anagrapheus.beliefs import Predicate, PredicateKind, PredicateRegistry
 
     return PredicateRegistry([Predicate("knows", 2, PredicateKind.RELATIONAL)], namespace="crm")
 
 
-def test_a_chain_of_merges_in_one_batch_composes(rig: Rig):
+def test_a_chain_of_merges_in_one_batch_composes(rig: Rig) -> None:
     """
     A is absorbed into B, then B into C, and the caller asks once.
 
@@ -225,7 +227,7 @@ def test_a_chain_of_merges_in_one_batch_composes(rig: Rig):
     assert [p.sole() for p in plans] == [rig.predicates.belief_id("location", c)]
 
 
-def test_a_split_product_later_merged_composes_too(rig: Rig):
+def test_a_split_product_later_merged_composes_too(rig: Rig) -> None:
     """The chain need not be all merges: a product can be absorbed in the same batch."""
     original, uk, us, group = uuid.uuid7(), uuid.uuid7(), uuid.uuid7(), uuid.uuid7()
     rig.commit(rig.asserted("employer", original))
@@ -247,7 +249,7 @@ def test_a_split_product_later_merged_composes_too(rig: Rig):
     )
 
 
-def test_a_merge_cycle_in_a_batch_does_not_hang(rig: Rig):
+def test_a_merge_cycle_in_a_batch_does_not_hang(rig: Rig) -> None:
     """
     A cycle is a contradiction in the log, and identity detects it at read.
 
@@ -268,7 +270,7 @@ def test_a_merge_cycle_in_a_batch_does_not_hang(rig: Rig):
         )
 
 
-def test_an_unrenderable_belief_names_its_actual_cause(rig: Rig):
+def test_an_unrenderable_belief_names_its_actual_cause(rig: Rig) -> None:
     """
     ``UnknownScheme`` for every cause is a lie a consumer cannot see past.
 
@@ -285,7 +287,7 @@ def test_an_unrenderable_belief_names_its_actual_cause(rig: Rig):
     assert isinstance(caught.value.__cause__, UnknownPredicate)
 
 
-def test_an_unmerge_yields_two_candidates_and_refuses_to_choose(rig: Rig):
+def test_an_unmerge_yields_two_candidates_and_refuses_to_choose(rig: Rig) -> None:
     """
     An unmerge is a split's question again.
 
@@ -317,7 +319,7 @@ def test_an_unmerge_yields_two_candidates_and_refuses_to_choose(rig: Rig):
 @pytest.mark.parametrize("after_a_valid_unmerge", [False, True])
 def test_an_unmerge_that_gives_nothing_back_is_refused_clearly(
     rig: Rig, after_a_valid_unmerge: bool
-):
+) -> None:
     """
     Hand-built rows for an unmerge that only name the survivor are malformed.
 
@@ -342,7 +344,7 @@ def test_an_unmerge_that_gives_nothing_back_is_refused_clearly(
         )
 
 
-def test_a_merge_with_more_than_one_survivor_is_refused_clearly(rig: Rig):
+def test_a_merge_with_more_than_one_survivor_is_refused_clearly(rig: Rig) -> None:
     """
     A merge names exactly one survivor; rows naming two are malformed.
 
@@ -363,7 +365,7 @@ def test_a_merge_with_more_than_one_survivor_is_refused_clearly(rig: Rig):
         )
 
 
-def test_a_merge_row_read_twice_still_plans_once(rig: Rig):
+def test_a_merge_row_read_twice_still_plans_once(rig: Rig) -> None:
     """
     Joining two overlapping reads can repeat a merge row; it is still one survivor.
 
@@ -378,7 +380,7 @@ def test_a_merge_row_read_twice_still_plans_once(rig: Rig):
     )
 
 
-def test_a_merge_withdrawn_later_in_the_batch_plans_nothing(rig: Rig):
+def test_a_merge_withdrawn_later_in_the_batch_plans_nothing(rig: Rig) -> None:
     """
     B into A, then that merge withdrawn, in one batch: B is canonical again.
 
@@ -401,7 +403,7 @@ def test_a_merge_withdrawn_later_in_the_batch_plans_nothing(rig: Rig):
     assert plans == []
 
 
-def test_a_chain_stops_at_a_merge_withdrawn_later_in_the_batch(rig: Rig):
+def test_a_chain_stops_at_a_merge_withdrawn_later_in_the_batch(rig: Rig) -> None:
     """A into B, B into C, then B taken back from C: beliefs on A settle on B."""
     a, b, c = uuid.uuid7(), uuid.uuid7(), uuid.uuid7()
     rig.commit(rig.asserted("location", a), rig.asserted("location", c))
@@ -424,7 +426,7 @@ def test_a_chain_stops_at_a_merge_withdrawn_later_in_the_batch(rig: Rig):
     assert len(by_belief[rig.predicates.belief_id("location", c)].candidates) == 2
 
 
-def test_a_merge_redone_after_an_unmerge_is_followed(rig: Rig):
+def test_a_merge_redone_after_an_unmerge_is_followed(rig: Rig) -> None:
     """Merged, withdrawn, merged again: the second merge is the one that holds."""
     kept, absorbed = uuid.uuid7(), uuid.uuid7()
     rig.commit(rig.asserted("location", absorbed))
@@ -443,7 +445,7 @@ def test_a_merge_redone_after_an_unmerge_is_followed(rig: Rig):
     assert [(p.seq, p.sole()) for p in plans] == [(11, rig.predicates.belief_id("location", kept))]
 
 
-def test_an_unmerge_from_the_identity_layer_plans_as_ambiguous(rig: Rig):
+def test_an_unmerge_from_the_identity_layer_plans_as_ambiguous(rig: Rig) -> None:
     """The rows identity actually emits, end to end, not hand-built ones."""
     identity_store = SQLiteIdentityStore(rig.store.connection)
     identity = IdentityRegistry(identity_store)
@@ -471,7 +473,7 @@ def test_an_unmerge_from_the_identity_layer_plans_as_ambiguous(rig: Rig):
     }
 
 
-def test_merged_withdrawn_and_merged_again_leaves_the_survivor_one_successor(rig: Rig):
+def test_merged_withdrawn_and_merged_again_leaves_the_survivor_one_successor(rig: Rig) -> None:
     """
     A belief on the survivor through merge, unmerge, merge in one batch.
 
@@ -495,7 +497,9 @@ def test_merged_withdrawn_and_merged_again_leaves_the_survivor_one_successor(rig
     assert [(p.seq, p.sole()) for p in plans] == [(10, rig.predicates.belief_id("location", kept))]
 
 
-def test_an_older_merge_unmerged_after_the_survivor_moves_in_the_batch_offers_both(rig: Rig):
+def test_an_older_merge_unmerged_after_the_survivor_moves_in_the_batch_offers_both(
+    rig: Rig,
+) -> None:
     """
     B was merged into A before the batch; the batch takes A into Z, then B out of A.
 
@@ -524,7 +528,7 @@ def test_an_older_merge_unmerged_after_the_survivor_moves_in_the_batch_offers_bo
     ]
 
 
-def test_unmerges_that_nest_in_one_batch_offer_every_entity_given_back(rig: Rig):
+def test_unmerges_that_nest_in_one_batch_offer_every_entity_given_back(rig: Rig) -> None:
     """
     A into B and B into C before the batch; the batch gives back B, then A from B.
 
@@ -551,7 +555,7 @@ def test_unmerges_that_nest_in_one_batch_offer_every_entity_given_back(rig: Rig)
     ]
 
 
-def test_given_back_and_merged_again_many_times_in_one_batch_plans_quickly(rig: Rig):
+def test_given_back_and_merged_again_many_times_in_one_batch_plans_quickly(rig: Rig) -> None:
     """
     Thirty entities in C before the batch; the batch gives each back, then merges it again.
 
@@ -586,7 +590,7 @@ def test_given_back_and_merged_again_many_times_in_one_batch_plans_quickly(rig: 
     ] * len(given)
 
 
-def test_a_second_merge_of_an_absorbed_entity_plans_nothing(rig: Rig):
+def test_a_second_merge_of_an_absorbed_entity_plans_nothing(rig: Rig) -> None:
     """
     B into A, then B into C with no unmerge between: the first merge stands.
 
@@ -608,7 +612,7 @@ def test_a_second_merge_of_an_absorbed_entity_plans_nothing(rig: Rig):
     assert [(p.seq, p.sole()) for p in plans] == [(9, rig.predicates.belief_id("location", a))]
 
 
-def test_a_chain_through_an_entity_merged_twice_follows_the_first_merge(rig: Rig):
+def test_a_chain_through_an_entity_merged_twice_follows_the_first_merge(rig: Rig) -> None:
     """X into B, B into A, B into C: beliefs on X settle on A."""
     x, a, b, c = uuid.uuid7(), uuid.uuid7(), uuid.uuid7(), uuid.uuid7()
     rig.commit(rig.asserted("location", x))
@@ -626,7 +630,7 @@ def test_a_chain_through_an_entity_merged_twice_follows_the_first_merge(rig: Rig
     assert [p.sole() for p in plans] == [rig.predicates.belief_id("location", a)]
 
 
-def test_a_merge_after_an_ignored_one_and_an_unmerge_lands(rig: Rig):
+def test_a_merge_after_an_ignored_one_and_an_unmerge_lands(rig: Rig) -> None:
     """
     B into A, B into C (ignored), B out of A, B into D: the last merge holds.
 
@@ -651,7 +655,7 @@ def test_a_merge_after_an_ignored_one_and_an_unmerge_lands(rig: Rig):
     assert [(p.seq, p.sole()) for p in plans] == [(12, rig.predicates.belief_id("location", d))]
 
 
-def test_the_planner_and_the_identity_layer_agree_on_a_double_merge(rig: Rig):
+def test_the_planner_and_the_identity_layer_agree_on_a_double_merge(rig: Rig) -> None:
     """The rows identity emits for B into A then B into C, end to end, in one batch."""
     identity_store = SQLiteIdentityStore(rig.store.connection)
     identity = IdentityRegistry(identity_store)
@@ -689,7 +693,7 @@ def _wired(rig: Rig) -> tuple[IdentityRegistry, Projector]:
     return IdentityRegistry(identity_store), projector
 
 
-def test_a_merge_into_an_entity_the_batch_already_absorbed_plans_nothing(rig: Rig):
+def test_a_merge_into_an_entity_the_batch_already_absorbed_plans_nothing(rig: Rig) -> None:
     """
     A into Z, then B into A: A has yielded, so B cannot yield to it.
 
@@ -713,7 +717,7 @@ def test_a_merge_into_an_entity_the_batch_already_absorbed_plans_nothing(rig: Ri
     ]
 
 
-def test_a_reverse_merge_in_a_batch_plans_nothing(rig: Rig):
+def test_a_reverse_merge_in_a_batch_plans_nothing(rig: Rig) -> None:
     """A into B, then B into A: A has yielded, so the second merge closes no ring."""
     a, b = uuid.uuid7(), uuid.uuid7()
     rig.commit(rig.asserted("location", a), rig.asserted("location", b))
@@ -732,7 +736,7 @@ def test_a_reverse_merge_in_a_batch_plans_nothing(rig: Rig):
     ]
 
 
-def test_the_planner_and_the_identity_layer_agree_across_two_batches(rig: Rig):
+def test_the_planner_and_the_identity_layer_agree_across_two_batches(rig: Rig) -> None:
     """
     A into Z in one batch, B into A in the next, planned one batch at a time.
 
@@ -764,7 +768,7 @@ def test_the_planner_and_the_identity_layer_agree_across_two_batches(rig: Rig):
     assert identity.rekeys_since(second) == []
 
 
-def test_an_unmerge_after_the_survivor_was_merged_on_offers_where_it_stands_now(rig: Rig):
+def test_an_unmerge_after_the_survivor_was_merged_on_offers_where_it_stands_now(rig: Rig) -> None:
     """
     B into A and A into Z in one batch, then B out of A in the next.
 
@@ -792,7 +796,7 @@ def test_an_unmerge_after_the_survivor_was_merged_on_offers_where_it_stands_now(
     }
 
 
-def test_the_planner_and_the_identity_layer_agree_on_a_merge_of_an_unknown_entity(rig: Rig):
+def test_the_planner_and_the_identity_layer_agree_on_a_merge_of_an_unknown_entity(rig: Rig) -> None:
     """
     A belief can name an id nothing established; a merge of it re-keys nothing.
 
@@ -819,7 +823,7 @@ def test_the_planner_and_the_identity_layer_agree_on_a_merge_of_an_unknown_entit
 )
 def test_the_planner_and_the_identity_layer_agree_on_unmerges_of_a_chain(
     rig: Rig, order: tuple[str, ...], steps: int
-):
+) -> None:
     """
     B and C both bring a form into A, A into Z, then some of the merges are withdrawn.
 
@@ -877,7 +881,7 @@ def test_the_planner_and_the_identity_layer_agree_on_unmerges_of_a_chain(
 @given(ops=opcodes(min_size=10, max_size=30, kinds=KINDS), cut=st.integers(0, 30))
 def test_the_planner_and_the_identity_layer_agree_over_generated_histories(
     tmp_path_factory: pytest.TempPathFactory, ops: list[tuple[int, int, int]], cut: int
-):
+) -> None:
     """
     Generated merges and unmerges over entities that each hold a belief, in two batches.
 

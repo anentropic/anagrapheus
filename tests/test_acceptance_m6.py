@@ -62,7 +62,7 @@ class UnitClosed(DomainEvent, frozen=True):
     label: str
 
 
-def test_milestone_6_acceptance(tmp_path: Path):
+def test_milestone_6_acceptance(tmp_path: Path) -> None:
     types = EventTypeRegistry()
     register_builtin_events(types)
     types.register(EventKey(NAMESPACE, "StepTaken", 1), StepTaken)

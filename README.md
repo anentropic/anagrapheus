@@ -44,13 +44,13 @@ prek install
 Before committing, run the hooks:
 
 ```bash
-prek run --all-files  # file hygiene, ruff lint and format, uv lock, basedpyright, blacken-docs
+prek run --all-files  # file hygiene, ruff lint and format, uv lock, ty, blacken-docs
 ```
 
 The hooks do not run the tests. Run each gate individually with:
 
 ```bash
-uv run basedpyright         # Type checking (strict mode)
+uv run ty check             # Type checking
 uv run ruff check           # Linting
 uv run ruff format --check  # Formatting
 uv run pytest               # Tests

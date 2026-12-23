@@ -22,7 +22,7 @@ from examples.negotiation.agent import (
 )
 from examples.negotiation.scopes import held, stated
 from examples.negotiation.scripted import scripted
-from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, UserPromptPart
 from pydantic_ai.models.function import FunctionModel
 
 from anagrapheus.timeline import PinLedger
@@ -70,7 +70,7 @@ def _leak(table: Table, *, clause: uuid.UUID, suggests: str) -> uuid.UUID:
     return remark.envelope.event_id
 
 
-def test_the_brief_carries_all_three_sources(table: Table):
+def test_the_brief_carries_all_three_sources(table: Table) -> None:
     """
     A brief built from one source would read identically with or without a model.
 
@@ -91,7 +91,7 @@ def test_the_brief_carries_all_three_sources(table: Table):
     assert "What we believe they actually want: concede" in brief
 
 
-def test_the_offer_changes_when_only_the_derived_model_changes(table: Table):
+def test_the_offer_changes_when_only_the_derived_model_changes(table: Table) -> None:
     """
     The milestone's behavioural claim, as one comparison.
 
@@ -104,7 +104,9 @@ def test_the_offer_changes_when_only_the_derived_model_changes(table: Table):
     seen: list[str] = []
 
     def read_the_brief(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        prompt = str(messages[-1].parts[-1].content)  # type: ignore[union-attr]
+        part = messages[-1].parts[-1]
+        assert isinstance(part, UserPromptPart)
+        prompt = str(part.content)
         seen.append(prompt)
         concede = "actually want: concede" in prompt
         return ModelResponse(
@@ -163,7 +165,7 @@ def _concluded(table: Table, *, about_them: BottomLine) -> None:
     table.projector.catch_up()
 
 
-def test_the_brief_carries_what_the_update_call_concluded(table: Table):
+def test_the_brief_carries_what_the_update_call_concluded(table: Table) -> None:
     """
     The fourth line: what this party concluded about the other last round.
 
@@ -182,7 +184,7 @@ def test_the_brief_carries_what_the_update_call_concluded(table: Table):
     assert "Our read of their bottom line: never" in brief
 
 
-def test_the_offer_changes_when_only_the_reading_changes(table: Table):
+def test_the_offer_changes_when_only_the_reading_changes(table: Table) -> None:
     """
     The behavioural test for the update call, as the derived model has its own.
 
@@ -207,7 +209,7 @@ def test_the_offer_changes_when_only_the_reading_changes(table: Table):
     assert "bottom line as never" in moved.because, "the reason names what moved it"
 
 
-def test_a_round_replays_without_reaching_the_model(table: Table):
+def test_a_round_replays_without_reaching_the_model(table: Table) -> None:
     """The provider layer's guarantee, holding inside the demo rather than a fixture."""
     from anagrapheus.timeline import ReplayPins
 
@@ -240,7 +242,7 @@ def test_a_round_replays_without_reaching_the_model(table: Table):
     assert len(calls) == 1, "the replayed round reached no model"
 
 
-def test_text_output_is_not_what_the_agent_returns(table: Table):
+def test_text_output_is_not_what_the_agent_returns(table: Table) -> None:
     """Structured output, so a round's result is data the next round can act on."""
 
     def prose(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -258,7 +260,7 @@ def test_text_output_is_not_what_the_agent_returns(table: Table):
         negotiator.propose("uk", "fisheries")
 
 
-def test_the_domain_vocabulary_is_the_one_the_registry_holds():
+def test_the_domain_vocabulary_is_the_one_the_registry_holds() -> None:
     """
     The bottom line the model is shown and the words the belief layer accepts are one set.
 

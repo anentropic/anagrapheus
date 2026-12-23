@@ -9,7 +9,7 @@ and upcasts apply to fixtures for free when pin event schemas evolve.
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -22,6 +22,7 @@ from anagrapheus.timeline.sqlite import SQLiteEventStore
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from anagrapheus.timeline import PendingEvent
     from anagrapheus.timeline.pins import PinResolver
     from anagrapheus.timeline.store import ScratchRow
 
@@ -82,7 +83,7 @@ def load_ledger(path: Path) -> list[StoredEvent]:
         return [StoredEvent.model_validate(json.loads(line)) for line in fh if line.strip()]
 
 
-def test_full_hit_replay_is_identical(tmp_path: Path, types: EventTypeRegistry):
+def test_full_hit_replay_is_identical(tmp_path: Path, types: EventTypeRegistry) -> None:
     fixture = tmp_path / "unit.jsonl"
     record_ledger(fixture, types)
 
@@ -93,7 +94,9 @@ def test_full_hit_replay_is_identical(tmp_path: Path, types: EventTypeRegistry):
     assert replay.divergence is None
 
 
-def test_perturbed_material_diverges_at_first_miss(tmp_path: Path, types: EventTypeRegistry):
+def test_perturbed_material_diverges_at_first_miss(
+    tmp_path: Path, types: EventTypeRegistry
+) -> None:
     fixture = tmp_path / "unit.jsonl"
     record_ledger(fixture, types)
 
@@ -106,7 +109,7 @@ def test_perturbed_material_diverges_at_first_miss(tmp_path: Path, types: EventT
     assert strict.divergence == divergence
 
 
-def test_record_mode_continues_announced(tmp_path: Path, types: EventTypeRegistry):
+def test_record_mode_continues_announced(tmp_path: Path, types: EventTypeRegistry) -> None:
     fixture = tmp_path / "unit.jsonl"
     record_ledger(fixture, types)
 
@@ -122,7 +125,7 @@ def test_record_mode_continues_announced(tmp_path: Path, types: EventTypeRegistr
     assert replay.divergence.after_hits == 1
 
 
-def test_divergence_marked_once_at_first_miss(tmp_path: Path, types: EventTypeRegistry):
+def test_divergence_marked_once_at_first_miss(tmp_path: Path, types: EventTypeRegistry) -> None:
     replay = ReplayPins(
         {}, on_miss="record", into=PinLedger(SQLiteEventStore(tmp_path / "t.db"), types)
     )
@@ -132,7 +135,7 @@ def test_divergence_marked_once_at_first_miss(tmp_path: Path, types: EventTypeRe
     assert replay.divergence is first  # the second miss does not rewrite history
 
 
-def test_unit_id_narrowing(tmp_path: Path, types: EventTypeRegistry):
+def test_unit_id_narrowing(tmp_path: Path, types: EventTypeRegistry) -> None:
     store = SQLiteEventStore(tmp_path / "t.db")
     key = pin_key("rng", {"die": "d20"})
 
@@ -147,14 +150,14 @@ def test_unit_id_narrowing(tmp_path: Path, types: EventTypeRegistry):
     assert narrowed.resolve(key, kind="rng", effect=lambda: 99, interpret=lambda n: n) == 1
 
 
-def test_extract_mirrors_promote_as(tmp_path: Path, types: EventTypeRegistry):
+def test_extract_mirrors_promote_as(tmp_path: Path, types: EventTypeRegistry) -> None:
     class DiceRolled(DomainEvent, frozen=True):
         pin: str
         roll: int
 
     types.event("demo", "DiceRolled")(DiceRolled)
 
-    def promote(row: ScratchRow):
+    def promote(row: ScratchRow) -> PendingEvent:
         assert isinstance(row.result, int)
         return types.pending(DiceRolled(pin=row.pin_key, roll=row.result))
 
@@ -174,7 +177,7 @@ def test_extract_mirrors_promote_as(tmp_path: Path, types: EventTypeRegistry):
     assert replay.resolve(key, kind="rng", effect=lambda: 99, interpret=lambda n: n) == 17
 
 
-def test_strict_raises_on_every_miss(types: EventTypeRegistry):
+def test_strict_raises_on_every_miss(types: EventTypeRegistry) -> None:
     """Catching one PinMiss must not turn later misses into silent live draws."""
     replay = ReplayPins({}, on_miss="strict")
     for which in ("a", "b"):
@@ -189,7 +192,7 @@ def test_strict_raises_on_every_miss(types: EventTypeRegistry):
     assert replay.divergence.missed_key == pin_key("rng", {"which": "a"})  # first miss kept
 
 
-def test_record_mode_pins_fresh_draws(tmp_path: Path, types: EventTypeRegistry):
+def test_record_mode_pins_fresh_draws(tmp_path: Path, types: EventTypeRegistry) -> None:
     """The same missing key resolved twice must not consume entropy twice."""
     replay = ReplayPins(
         {}, on_miss="record", into=PinLedger(SQLiteEventStore(tmp_path / "t.db"), types)
@@ -207,14 +210,14 @@ def test_record_mode_pins_fresh_draws(tmp_path: Path, types: EventTypeRegistry):
     assert len(calls) == 1
 
 
-def test_unit_id_with_extract_is_rejected(types: EventTypeRegistry):
+def test_unit_id_with_extract_is_rejected(types: EventTypeRegistry) -> None:
     import uuid
 
     with pytest.raises(ValueError, match="extract"):
         ReplayPins.from_events([], types, unit_id=uuid.uuid7(), extract=lambda stored, event: None)
 
 
-def test_fixture_events_get_upcast(tmp_path: Path, types: EventTypeRegistry):
+def test_fixture_events_get_upcast(tmp_path: Path, types: EventTypeRegistry) -> None:
     """A v1 fixture keeps working after PinPromoted gains a schema version."""
     from anagrapheus.timeline.pins import PinPromoted
     from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
@@ -236,9 +239,9 @@ def test_fixture_events_get_upcast(tmp_path: Path, types: EventTypeRegistry):
     assert replay.divergence is None
 
 
-def test_invalid_on_miss_rejected_at_construction():
+def test_invalid_on_miss_rejected_at_construction() -> None:
     with pytest.raises(ValueError, match="on_miss"):
-        ReplayPins({}, on_miss="strcit")  # type: ignore[arg-type]  # the typo is the test
+        ReplayPins({}, on_miss=cast("Any", "strcit"))  # the typo is the test
 
 
 # -- record mode draws into a ledger, so the new run reaches the log ------------------
@@ -248,18 +251,20 @@ def _diverged(events: list[StoredEvent]) -> list[StoredEvent]:
     return [e for e in events if e.envelope.type == "ReplayDiverged"]
 
 
-def test_record_without_a_ledger_is_refused():
+def test_record_without_a_ledger_is_refused() -> None:
     """Its fresh draws would reach no log, so a record-mode run could never replay."""
     with pytest.raises(ValueError, match="into="):
         ReplayPins({}, on_miss="record")
 
 
-def test_strict_with_a_ledger_is_refused(tmp_path: Path, types: EventTypeRegistry):
+def test_strict_with_a_ledger_is_refused(tmp_path: Path, types: EventTypeRegistry) -> None:
     with pytest.raises(ValueError, match="into="):
         ReplayPins({}, into=PinLedger(SQLiteEventStore(tmp_path / "t.db"), types))
 
 
-def test_record_mode_draws_reach_the_log_at_commit(tmp_path: Path, types: EventTypeRegistry):
+def test_record_mode_draws_reach_the_log_at_commit(
+    tmp_path: Path, types: EventTypeRegistry
+) -> None:
     """Fresh draws and adopted hits promote together, with the divergence first."""
     fixture = tmp_path / "unit.jsonl"
     record_ledger(fixture, types)
@@ -284,7 +289,7 @@ def test_record_mode_draws_reach_the_log_at_commit(tmp_path: Path, types: EventT
     assert store.scratch_list(ledger.unit_id) == []
 
 
-def test_the_new_log_replays_the_new_run_strictly(tmp_path: Path, types: EventTypeRegistry):
+def test_the_new_log_replays_the_new_run_strictly(tmp_path: Path, types: EventTypeRegistry) -> None:
     fixture = tmp_path / "unit.jsonl"
     record_ledger(fixture, types)
     store = SQLiteEventStore(tmp_path / "new.db")
@@ -300,7 +305,7 @@ def test_the_new_log_replays_the_new_run_strictly(tmp_path: Path, types: EventTy
     assert strict.divergence is None, "no misses: the hits were adopted, not only the draws"
 
 
-def test_the_divergence_is_promoted_once(tmp_path: Path, types: EventTypeRegistry):
+def test_the_divergence_is_promoted_once(tmp_path: Path, types: EventTypeRegistry) -> None:
     store = SQLiteEventStore(tmp_path / "t.db")
     ledger = PinLedger(store, types)
     replay = ReplayPins({}, on_miss="record", into=ledger)
@@ -314,7 +319,7 @@ def test_the_divergence_is_promoted_once(tmp_path: Path, types: EventTypeRegistr
 
 def test_a_crash_before_commit_leaves_the_run_in_the_scratch(
     tmp_path: Path, types: EventTypeRegistry
-):
+) -> None:
     """Persist-first, as for a live ledger: a resumed run reuses rather than re-draws."""
     fixture = tmp_path / "unit.jsonl"
     record_ledger(fixture, types)
@@ -346,7 +351,9 @@ def test_a_crash_before_commit_leaves_the_run_in_the_scratch(
     reopened.close()
 
 
-def test_abandoning_a_record_run_drops_its_divergence(tmp_path: Path, types: EventTypeRegistry):
+def test_abandoning_a_record_run_drops_its_divergence(
+    tmp_path: Path, types: EventTypeRegistry
+) -> None:
     store = SQLiteEventStore(tmp_path / "t.db")
     ledger = PinLedger(store, types)
     replay = ReplayPins({}, on_miss="record", into=ledger)
@@ -356,7 +363,7 @@ def test_abandoning_a_record_run_drops_its_divergence(tmp_path: Path, types: Eve
     assert [e.envelope.type for e in store.read()] == ["PinsAbandoned"]
 
 
-def test_adopt_reuses_what_the_scratch_holds(tmp_path: Path, types: EventTypeRegistry):
+def test_adopt_reuses_what_the_scratch_holds(tmp_path: Path, types: EventTypeRegistry) -> None:
     store = SQLiteEventStore(tmp_path / "t.db")
     ledger = PinLedger(store, types)
     key = pin_key("rng", {"die": "d20"})

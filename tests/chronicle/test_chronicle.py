@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from .conftest import Rig
 
 
-def test_a_section_cites_the_range_it_covers(rig: Rig):
+def test_a_section_cites_the_range_it_covers(rig: Rig) -> None:
     """
     Every section cites the events it was written from: the load-bearing half of the layer.
 
@@ -38,7 +38,7 @@ def test_a_section_cites_the_range_it_covers(rig: Rig):
     assert rig.summarizer.calls == [(1, 3)], "the summarizer saw exactly that range"
 
 
-def test_consecutive_units_partition_the_log(rig: Rig):
+def test_consecutive_units_partition_the_log(rig: Rig) -> None:
     """No gap and no overlap: the next range starts where the last one ended, exactly."""
     rig.commit(rig.step("a"), rig.close("one"))
     rig.commit(rig.step("b"), rig.step("c"), rig.close("two"))
@@ -47,7 +47,7 @@ def test_consecutive_units_partition_the_log(rig: Rig):
     assert ranges == [(1, 2), (3, 5)]
 
 
-def test_an_old_section_is_superseded_never_edited(rig: Rig):
+def test_an_old_section_is_superseded_never_edited(rig: Rig) -> None:
     """
     A section is superseded rather than corrected.
 
@@ -68,7 +68,7 @@ def test_an_old_section_is_superseded_never_edited(rig: Rig):
     assert superseded.prose.startswith("[g1]"), "the old prose survives, unedited"
 
 
-def test_the_tail_comes_from_the_log_not_the_chronicle(rig: Rig):
+def test_the_tail_comes_from_the_log_not_the_chronicle(rig: Rig) -> None:
     """
     Near-term continuity comes from the log, so it never rests on advisory prose.
 
@@ -86,7 +86,7 @@ def test_the_tail_comes_from_the_log_not_the_chronicle(rig: Rig):
     assert rig.summarizer.calls == [(1, 2)], "the tail cost no consolidation"
 
 
-def test_consolidation_lag_self_heals(rig: Rig):
+def test_consolidation_lag_self_heals(rig: Rig) -> None:
     """
     The watermark does the work: a chronicle running behind catches up on its own.
 
@@ -102,7 +102,7 @@ def test_consolidation_lag_self_heals(rig: Rig):
     assert [(a.from_seq, a.to_seq) for a in rig.anchors.all()] == [(1, 2), (3, 4)]
 
 
-def test_the_anchor_surface_cannot_reach_prose(rig: Rig):
+def test_the_anchor_surface_cannot_reach_prose(rig: Rig) -> None:
     """
     Model-written prose is advisory, enforced by the API rather than by a docstring.
 
@@ -118,7 +118,7 @@ def test_the_anchor_surface_cannot_reach_prose(rig: Rig):
     assert hasattr(Prose(rig.chronicle), "all")
 
 
-def test_covering_finds_the_section_for_an_event(rig: Rig):
+def test_covering_finds_the_section_for_an_event(rig: Rig) -> None:
     """The lookup a retrieval step starts from: which section speaks for this event."""
     rig.commit(rig.step("a"), rig.step("b"), rig.close("one"))
     rig.commit(rig.step("c"), rig.close("two"))
@@ -129,7 +129,7 @@ def test_covering_finds_the_section_for_an_event(rig: Rig):
     assert rig.prose.covering(99) is None
 
 
-def test_the_default_retriever_is_naive_and_says_so(rig: Rig):
+def test_the_default_retriever_is_naive_and_says_so(rig: Rig) -> None:
     """
     A port with a placeholder behind it, not a search engine.
 
@@ -148,7 +148,7 @@ def test_the_default_retriever_is_naive_and_says_so(rig: Rig):
     assert substring_retriever(rig.prose.all(), "pears") == []
 
 
-def test_the_draw_happens_outside_the_write_lock(tmp_path: Path):
+def test_the_draw_happens_outside_the_write_lock(tmp_path: Path) -> None:
     """
     A model call must not hold SQLite's write lock while it waits.
 
@@ -185,7 +185,7 @@ def test_the_draw_happens_outside_the_write_lock(tmp_path: Path):
         rig.store.close()
 
 
-def test_two_boundaries_in_one_batch_do_not_overlap(rig: Rig):
+def test_two_boundaries_in_one_batch_do_not_overlap(rig: Rig) -> None:
     """
     Every ``prepare`` in a batch runs before any ``apply``, so the watermark lags.
 
@@ -210,7 +210,7 @@ def _pin_and_commit(rig: Rig) -> int:
     return ledger.commit()
 
 
-def test_the_tail_holds_pin_events_unless_admit_refuses_them(rig: Rig):
+def test_the_tail_holds_pin_events_unless_admit_refuses_them(rig: Rig) -> None:
     """Without ``admit`` the tail is every event; with the stock one, only the run's."""
     rig.commit(rig.step("a"), rig.close("one"))
     through = rig.anchors.consolidated_through()
@@ -230,7 +230,7 @@ def test_the_tail_holds_pin_events_unless_admit_refuses_them(rig: Rig):
     assert content.since_seq == through
 
 
-def test_upto_seq_bounds_the_tail(rig: Rig):
+def test_upto_seq_bounds_the_tail(rig: Rig) -> None:
     rig.commit(rig.step("a"), rig.close("one"))
     through = rig.anchors.consolidated_through()
     upto = rig.append(rig.step("b"), rig.step("c"))

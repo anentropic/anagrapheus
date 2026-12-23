@@ -92,7 +92,7 @@ def _expect[E: DomainEvent](model: type[E]) -> Callable[[DomainEvent], E]:
     return adapt
 
 
-_DEFAULT_MODELS: Final[Mapping[IdentityRole, type[DomainEvent]]] = {
+_DEFAULT_MODELS: Final[Mapping[IdentityRole, type[IdentityDecision]]] = {
     IdentityRole.ESTABLISHED: Established,
     IdentityRole.ALIASED: Aliased,
     IdentityRole.MERGED: Merged,

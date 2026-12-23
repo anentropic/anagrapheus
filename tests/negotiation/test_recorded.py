@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_the_committed_negotiation_replays_from_disk(tmp_path: Path):
+def test_the_committed_negotiation_replays_from_disk(tmp_path: Path) -> None:
     recording = read_recording(NEGOTIATION)
     reached: list[str] = []
 
@@ -66,7 +66,7 @@ def test_the_committed_negotiation_replays_from_disk(tmp_path: Path):
 
 def test_a_real_route_recording_replays_offline_without_its_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     """
     Real response shapes, in the default suite, on every commit, with no secret.
 

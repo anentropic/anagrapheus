@@ -27,11 +27,12 @@ from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID  # noqa: TC003 -- pydantic resolves event annotations at runtime
 
 from doxastica import EdgeType, Stance
-from pydantic import BaseModel, JsonValue
+from pydantic import JsonValue
 
 from anagrapheus.beliefs.ops import Contract, Edge, Expand, Revise, StateRef
 from anagrapheus.timeline.envelope import DomainEvent
 from anagrapheus.timeline.registry import RESERVED_NAMESPACE, EventKey
+from anagrapheus.typed import CheckedModel
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -67,7 +68,7 @@ def stance_name(stance: Stance) -> StanceName:
     return _NAMES[stance]
 
 
-class EdgeRecord(BaseModel, frozen=True):
+class EdgeRecord(CheckedModel, frozen=True):
     """An :class:`~anagrapheus.beliefs.ops.Edge`, as the log carries it."""
 
     scope_id: str
