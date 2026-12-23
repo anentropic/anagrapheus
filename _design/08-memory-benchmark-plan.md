@@ -1347,3 +1347,386 @@ about 17:00. OpenRouter then fell back to its own capacity and billed Sonnet to 
 OpenRouter key until that key's $20 limit stopped the run at 588/640 (resumed once both
 limits were raised). The main-set types the registered runs grade cost $0.006–0.025 a
 question, so §17's grading budget for them stands.
+
+### Exploratory: a no-tools control (logged 2026-12-23, before any run of it)
+
+Not part of H1–H5, whose hypotheses, runs and decision rules do not change, and not
+decided by any rule above. Purpose: the floor. How much of the main-set score needs
+memory at all, and does a judge credit guesses, above all on contradiction resolution,
+where the instructions themselves say to point out a contradiction and ask?
+
+- **Arm `none`:** A-cheap's answering model (DeepSeek V4.1 Flash, the same model string)
+  with no tools and nothing from the conversation: the instructions and the question
+  only. The instructions are the shared BEAM ones, unchanged but for the one sentence
+  about reaching the log ("The conversations are stored in a log you cannot see until
+  you …") and the arm's paragraph on how to search, both left out. It is still told to
+  say it does not know when the conversations do not hold the answer, so this is the
+  floor for a model following these instructions, not for one told to guess.
+- **Order:** the development conversations (1, 5 and 20; 18 questions) first, to check
+  the answers are sensible, not cut short and hold nothing from a conversation. Then the
+  192 held-out main-set questions, once, only if the projected total is at most $3.
+- **Graded as M3:** Sonnet 5.5 with `context` input, regraded by gpt-4.1-mini `verbatim`.
+- **What is batched:** the Sonnet grading only (`regrade --batch`), through OpenRouter's
+  Batch API at half the live price. The answers are live, by the same route as A-cheap's
+  and B-cheap's, and so is gpt-4.1-mini, as in their regrades. A run is batched whole or
+  not at all, so the order is swapped, as it was for the development runs: the run
+  records the gpt-4.1-mini `verbatim` grade and Sonnet `context` is the regrade. Which
+  judge is primary does not change, and the requests, and so the pin keys, are the same
+  batched or live.
+- **A first attempt sent nothing** (2026-12-23): a fully batched development trial was
+  refused with a 422 before any request ran, because our request ids were 66 characters
+  and that provider takes 64. They are now 62. OpenRouter's records show no batch and no
+  spend for it.
+- **Cost cap:** $3 in all, OpenRouter and Claude credit together: development trial,
+  answers, grading and regrading.
+- **Reported:** mean score under both judges, overall and by type, beside A-cheap and
+  B-cheap, with cluster-bootstrap intervals over conversations; answers cut short; spend.
+
+**Development trial (2026-12-23, `bench-runs/dev-none-deepseek-flash`).** 18 answers, none
+cut short, none holding anything from a conversation; every one says it does not know or
+has no conversation to look at. Mean score 0.000 (Sonnet) and 0.042 (gpt-4.1-mini, which
+gave 0.25 to three of the six contradiction-resolution questions), against arm A's 0.812
+and 0.917 on the same questions. The answers and both sets of grades replay offline
+(18/18). DeepSeek was served by eight providers through OpenRouter's live route, Sonnet by
+Anthropic in four batches (`is_byok: true`), gpt-4.1-mini by OpenAI. Spent $0.024 of
+OpenRouter credit and $0.091 of Claude credit, by OpenRouter's records. Projected from
+arm A's recorded grading cost by type, with Sonnet at the batch price: at most $1.77 for
+everything, so the held-out run goes ahead.
+
+**Held-out results (2026-12-23, `bench-runs/x-none-deepseek-flash`; exploratory).** 192
+answers, none cut short (A-cheap and B-cheap: 1 each). Mean score, 95% cluster-bootstrap
+interval over the 32 conversations (`analyze --floor`):
+
+| | all | knowledge update | contradiction resolution | temporal reasoning |
+|---|---|---|---|---|
+| **Sonnet 5.5** | | | | |
+| no tools | 0.003 [0.000, 0.008] | 0.000 | 0.000 | 0.008 [0.000, 0.023] |
+| A-cheap | 0.710 [0.653, 0.766] | 0.676 [0.562, 0.785] | 0.779 [0.701, 0.852] | 0.676 [0.570, 0.777] |
+| B-cheap | 0.677 [0.616, 0.737] | 0.625 [0.508, 0.742] | 0.812 [0.729, 0.887] | 0.594 [0.496, 0.688] |
+| **gpt-4.1-mini** | | | | |
+| no tools | 0.047 [0.034, 0.060] | 0.000 | 0.133 [0.094, 0.172] | 0.008 [0.000, 0.023] |
+| A-cheap | 0.743 [0.677, 0.804] | 0.766 [0.625, 0.891] | 0.855 [0.805, 0.902] | 0.608 [0.504, 0.706] |
+| B-cheap | 0.710 [0.653, 0.763] | 0.719 [0.602, 0.828] | 0.861 [0.803, 0.912] | 0.549 [0.471, 0.628] |
+
+- The floor is about zero, so nearly all of A's and B's score needs the conversation.
+- gpt-4.1-mini gives 0.133 on contradiction resolution to answers that saw nothing; Sonnet
+  gives 0. That is small beside A's and B's 0.86.
+- It does not measure credit for guessing: told to say when it does not know, the model
+  did so on all but 2 of the 192 (a word search for such phrases). One of the 2 invented
+  dated sessions and scored 0; the other worked from the dates in the question and is the
+  only answer Sonnet gave anything (0.5). A control told to guess would be a different arm.
+- The answers and the Sonnet grades replay offline (192/192, 0 differ).
+- **Spend, development and held-out together: $1.36** of the $3 ($0.29 OpenRouter credit,
+  $1.07 Claude credit, `is_byok: true` on every Sonnet batch), by OpenRouter's records.
+
+### Exploratory: why B lost the date questions (2026-12-23, no model calls)
+
+Read from the recorded held-out runs, after their results were known. **It explains the
+result and is not to be used to tune prompts, the extraction or any arm:** these are
+held-out questions. It tests nothing in H1–H5.
+
+**Which questions.** Of the 64 temporal-reasoning questions, A-cheap has full marks and
+B-cheap does not (primary judge) on exactly 7, the 7 of the McNemar row. There are no
+others, and none where B scores above A. (On 3 more, both miss full marks and A scores
+higher.) For each of the 7: the answers, both judges' grades, the tool calls, the
+reasoning in the logs, and the beliefs B read.
+
+| Question | Right | A | B | Sonnet A / B | gpt-4.1-mini A / B | Tool calls A / B | Cause |
+|---|---|---|---|---|---|---|---|
+| c02-0 Sprint 1 deadline set → adjusted | 5 days | 5 (or 0) | 0 | 1 / 0 | 0.5 / 0 | 17 / 9 | date of the statement |
+| c11-0 bus ticket before the symposium | 1 day | 1 | 1 for travel, at least 15 for booking | 1 / 0.5 | 0 / 1 | 31 / 34 | date of the statement |
+| c21-0 inspection scheduled → roof repaired | 6 days | 6 | 19 (or 6) | 1 / 0.5 | 0 / 0 | 8 / 11 | date of the statement |
+| c23-0 agreed to cook → celebrated | 3 days | 3 | 12 (or 3) | 1 / 0.25 | 0.5 / 1 | 16 / 14 | date of the statement |
+| c03-0 first sprint, start → deadline | 14 days | 14 (or 17) | 17 (or 14) | 1 / 0.25 | 1 / 0 | 9 / 11 | later value taken as an update |
+| c17-1 bedtime shift → blackout curtains | 7 days | 7 (or 10) | 7 or 10, asks | 1 / 0.5 | 1 / 0.5 | 36 / 32 | would not commit |
+| c31-0 parade → sushi class | 1 day | about a day | consecutive days, "can't pin it down" | 1 / 0.75 | 1 / 0.5 | 24 / 24 | would not commit |
+
+**What the recordings show**
+
+- **Not retrieval, not wrong beliefs, not arithmetic.** B was shown the evidence on all
+  7. The beliefs about the dates asked for match the messages they quote, and every subtraction
+  is right for the dates chosen. B called tools about as often as A, except on c02-0,
+  where it still read both messages. It checked the log every time.
+- **Four: B dated an act by the session it was mentioned in, where the reference uses the
+  date named in the message.** "I've scheduled a home inspection for March 28", said on
+  March 15, is March 15 to B and March 28 to the reference. In all four B's reasoning
+  cites the date a belief was *stated*:
+  - c02-0: "both values have first_date 2024-01-10 and last_date 2024-01-10. Yes. So the
+    answer is 0 days."
+  - c11-0: "has first_date 2024-04-05. That suggests the system treats the booking as
+    happening on April 5."
+  - c21-0: "the belief store records the inspection date (March 28) as an attribute and
+    the scheduling is tied to session s001 on 2024-03-15".
+  - c23-0: "This aligns with the extracted beliefs (agreement attached to the 03-03
+    session). I'll go 12 days primary." No belief held the agreement itself.
+- **One: B took a later value as replacing the first.** On c03-0 the belief listed March
+  15 and March 18, neither marked an update; B wrote that the "new sprint deadline of
+  March 18" supersedes. Both arms were shown the message putting Sprint 2 on March 16–29;
+  A used it to keep March 15, and B did not.
+- **Two: both arms found the same facts and only A gave one answer.** On c17-1 B followed
+  the instruction to ask about a contradiction. On c31-0 it wanted a class time that
+  nobody had stated.
+- **The two judges do not agree on the 7.** gpt-4.1-mini gives A full marks and B less on
+  3 of them (c03-0, c17-1, c31-0), and the reverse on 2 (c11-0, c23-0).
+
+**Inference, not shown by the recordings**
+
+- A belief puts the date it was stated beside every value, and that seems to pull B to
+  read "when I did X" as "when I said X". A considered the same reading and could have
+  gone the same way (c02-0: "this is genuinely 50/50"). With one sample per arm, some of
+  the 7 may be chance.
+- Four of the questions are ambiguous as worded, and B's literal reading is defensible:
+  the act of scheduling did happen by March 15. The loss is partly against BEAM's
+  convention of using the dates named in the text.
+- B's answer contains the reference's number on 5 of the 7 (c03, c11, c17, c21, c23), as
+  an alternative or for another reading, so much of the gap is which answer it settled on.
+
+**Count:** statement date used for the act 4, later value taken as an update 1, would not
+commit 2; wrong or missing evidence 0, arithmetic 0.
+
+### Exploratory: published BEAM-1M answers under two judges (logged 2026-12-23, before any paid call of it)
+
+Not part of H1–H5 and not decided by any rule above. Question: how much of the order and
+the gaps between published BEAM results comes from the judge? The vendors each marked
+their own answers with their own judge. Here one pair of judges marks them all.
+
+- **Answers:** the BEAM-1M answers published by Hindsight
+  (`vectorize-io/agent-memory-benchmark` at `f98e7c5`), Honcho
+  (`plastic-labs/honcho-benchmarks` at `20c497bf`) and Mem0 (`mem0ai/memory-benchmarks`
+  at `4b61c5d3`, its `top_200` cutoff), 700 each, plus arm A's 640 held-out ones
+  (`x-a-deepseek-flash-all-types`). Every published question matches ours by
+  conversation, wording and rubric. The files stay outside git, and no answer text is
+  republished. SHA-256: Hindsight `95e87a30…`, Honcho `3f5a6748…`, Mem0 `60a4878f…`.
+- **Prompt:** BEAM's own current judge prompt, unmodified (our `verbatim` input), for both
+  judges. Not the registered primary's `context` input: here the judge is what varies.
+- **gpt-4.1-mini** marks all 700 answers of each vendor. Arm A's 640 are already marked.
+- **Sonnet 5.5** marks 200 questions, 20 per type, the same for all four systems, drawn
+  from the 640 held-out ones: `draw_sample(ids, 20, "published-sample")`, SHA-256 of the
+  list `2dae615f…`.
+- **Answers are given to both judges as published**, whitespace included: nothing is
+  collapsed, trimmed or cut. An arm A answer cut short scores 0 without a judge, as
+  everywhere here.
+- **Scoring:** halves are kept; a question's score is the mean of its rubric items, event
+  ordering included (BEAM's headline uses Kendall's tau there, and so may a vendor's
+  published score). No question is left out of the main result.
+- **Analysis, fixed now** (`rejudge.py`, written before the grades it reads exist):
+  1. On the 200: published, gpt-4.1-mini and Sonnet means per system, and Sonnet minus
+     gpt-4.1-mini. On the 640: published and gpt-4.1-mini.
+  2. All six pairs of systems under each judge, paired by question. The order of a pair
+     *changes* only if the two judges give differences of opposite sign and the interval
+     of the difference between them, at 0.05/6, excludes 0. Opposite signs without that
+     are reported as within noise. A pair is *separated* under a judge if that judge's own
+     interval at 0.05/6 excludes 0.
+  3. The same means by type, without intervals (20 questions each).
+  4. Item by item: agreement, Cohen's kappa, which judge is higher, share of halves.
+  5. The scores under BEAM's old rule, which cut a half to 0 (event ordering exempt).
+  6. The prompt's effect: arm A's registered Sonnet `context` grades against the new
+     `verbatim` ones on the 200. This also carries the whitespace difference.
+  7. 1 and 2 again without the questions on supermemory's list of wrong 1M questions (22
+     of 700). We have not verified that list, so this is a secondary check only.
+
+  Intervals are percentile cluster bootstraps over conversations, as registered.
+- **What this cannot show:** which judge is right. The systems also differ in answering
+  model (Hindsight Gemini 3.1 Pro, Honcho Claude Haiku 4.5, Mem0 GPT-5, arm A DeepSeek
+  V4.1 Flash), so no difference between them is a difference between memory systems.
+- **Cost:** hard cap $17, apart from the control's $3. Estimated from the actual text
+  lengths at batch prices: $11.61 ($2.66 gpt-4.1-mini, $8.95 Sonnet). Both judges go
+  through the Batch API. A pilot of 5 of the 200 questions per system comes first
+  (`published-pilot`); if its cost projects past $17, the run stops there.
+
+**Pilot (2026-12-23): half done, then stopped.** Sonnet marked the 5 pilot questions of all
+four systems: 20 of 20 grades parsed, $0.197 of Claude credit (`is_byok: true`), which
+projects to $8.97 for the 200, against $8.95 estimated. gpt-4.1-mini was refused before
+any request ran: OpenRouter's Batch API serves that model only with the caller's own
+OpenAI key, and there is none. Nothing was spent on it. Marking it live instead would cost
+about $5.32 rather than $2.66, about $14.30 in all; not started, pending a decision.
+
+**Change to the design (2026-12-23): gpt-4.1-mini is asked live, not in batch**, because of
+that refusal, at about $5.32 instead of $2.66. The requests are the same either way, and
+arm A's own gpt-4.1-mini grades were live too. The $17 cap stands.
+
+**Addition: DeepSeek V4.1 Flash as a third judge (logged 2026-12-23, before any call of
+it).** Exploratory, and added while the marking above was running: no comparison result
+had been looked at beyond the pilots' grades. Purpose: a current, cheap judge, and a third
+view of which of the first two is the outlier.
+
+- **Judge:** `deepseek/deepseek-v4.1-flash-1214`, on BEAM's unmodified prompt with answers
+  as published, reasoning at its default, on the same 200 questions for all four systems.
+- **Caveat:** arm A's answers were written on 2026-12-07 by an earlier release of the same
+  model (`deepseek-v4.1-flash`, the 2026-09-10 snapshot), so this judge may favour them.
+- **Analysis, fixed now** (`rejudge --third`): its mean per system and its difference from
+  each other judge; the six pairs under it at 0.05/6; item agreement and kappa for each
+  pair of judges, per system and over all; and arm A's lead over the mean of the three
+  vendors under it, less the same lead under each other judge, with 95% intervals. The
+  outlier is the judge with the lowest mean kappa with the other two.
+- **Order and cost:** gpt-4.1-mini finishes first. Then a pilot on the 5 pilot questions,
+  by the Batch API if that serves the model on OpenRouter credit, else live. The rest only
+  if the projection is at most $2, a hard cap apart from the $17.
+- Sonnet 5.6 came out during this work (2026-12-21). The judge stays Sonnet 5.5, for
+  comparability with every earlier grade.
+
+**Results (2026-12-23; exploratory).** Every grade parsed and none is missing: 2,100 by
+gpt-4.1-mini, 797 by Sonnet and 797 by DeepSeek (3 of arm A's 200 answers were cut short and
+score 0 unjudged). All replay offline, 0 differ. 95% intervals unless said otherwise. The
+whole report is `anagrapheus-bench rejudge --third`.
+
+The sample of 200:
+
+| System | Published | gpt-4.1-mini | Sonnet | Sonnet − gpt-4.1-mini |
+|---|---|---|---|---|
+| Hindsight | 0.709 [0.657, 0.759] | 0.808 [0.768, 0.845] | 0.743 [0.698, 0.782] | -0.066 [-0.090, -0.044] |
+| Honcho | 0.595 [0.539, 0.649] | 0.735 [0.678, 0.789] | 0.562 [0.508, 0.617] | -0.173 [-0.207, -0.140] |
+| Mem0 | 0.581 [0.528, 0.634] | 0.651 [0.597, 0.707] | 0.551 [0.500, 0.603] | -0.100 [-0.126, -0.075] |
+| Arm A | — | 0.763 [0.714, 0.811] | 0.643 [0.599, 0.685] | -0.120 [-0.160, -0.077] |
+
+All shared questions, gpt-4.1-mini:
+
+| System | Published | gpt-4.1-mini | gpt-4.1-mini − published | All 700, gpt-4.1-mini |
+|---|---|---|---|---|
+| Hindsight | 0.741 [0.717, 0.764] | 0.807 [0.784, 0.830] | +0.067 [+0.053, +0.082] | 0.807 |
+| Honcho | 0.625 [0.599, 0.652] | 0.732 [0.701, 0.763] | +0.107 [+0.091, +0.123] | 0.737 |
+| Mem0 | 0.638 [0.612, 0.662] | 0.683 [0.661, 0.704] | +0.045 [+0.027, +0.063] | 0.685 |
+| Arm A | — | 0.792 [0.768, 0.816] | — | — |
+
+Pairs, at the 99.2% level (0.05 over six pairs). "Separated": the interval excludes 0.
+
+| Pair | gpt-4.1-mini, all 640 | gpt-4.1-mini, sample | Sonnet, sample | Sonnet's difference − gpt-4.1-mini's | Order |
+|---|---|---|---|---|---|
+| Hindsight − Honcho | +0.075 [+0.037, +0.116] separated | +0.074 [-0.007, +0.151] | +0.181 [+0.096, +0.266] separated | +0.107 [+0.061, +0.159] | same |
+| Hindsight − Mem0 | +0.125 [+0.092, +0.156] separated | +0.157 [+0.083, +0.226] separated | +0.192 [+0.111, +0.259] separated | +0.035 [-0.014, +0.081] | same |
+| Hindsight − Arm A | +0.016 [-0.025, +0.055] | +0.045 [-0.036, +0.125] | +0.100 [+0.020, +0.176] separated | +0.054 [-0.017, +0.115] | same |
+| Honcho − Mem0 | +0.049 [+0.013, +0.087] separated | +0.083 [+0.013, +0.163] separated | +0.011 [-0.065, +0.097] | -0.073 [-0.131, -0.015] | same |
+| Honcho − Arm A | -0.060 [-0.093, -0.027] separated | -0.028 [-0.099, +0.050] | -0.081 [-0.151, -0.011] separated | -0.053 [-0.124, +0.011] | same |
+| Mem0 − Arm A | -0.109 [-0.143, -0.074] separated | -0.112 [-0.203, -0.027] separated | -0.092 [-0.170, -0.026] separated | +0.019 [-0.040, +0.071] | same |
+
+By type, the sample, published / gpt-4.1-mini / Sonnet (20 questions each):
+
+| Type | Hindsight | Honcho | Mem0 | Arm A |
+|---|---|---|---|---|
+| abstention | 0.95 / 1.00 / 0.95 | 0.38 / 0.80 / 0.55 | 0.35 / 0.70 / 0.35 | — / 0.85 / 0.50 |
+| contradiction_resolution | 0.60 / 0.69 / 0.60 | 0.58 / 0.71 / 0.50 | 0.31 / 0.28 / 0.24 | — / 0.89 / 0.62 |
+| event_ordering | 0.79 / 0.88 / 0.76 | 0.50 / 0.62 / 0.40 | 0.47 / 0.65 / 0.46 | — / 0.78 / 0.57 |
+| information_extraction | 0.47 / 0.70 / 0.68 | 0.74 / 0.77 / 0.63 | 0.70 / 0.68 / 0.67 | — / 0.86 / 0.76 |
+| instruction_following | 0.95 / 0.97 / 0.94 | 0.70 / 0.79 / 0.66 | 0.75 / 0.80 / 0.73 | — / 0.83 / 0.85 |
+| knowledge_update | 0.47 / 0.68 / 0.50 | 0.50 / 0.88 / 0.61 | 0.60 / 0.62 / 0.60 | — / 0.75 / 0.68 |
+| multi_session_reasoning | 0.46 / 0.64 / 0.54 | 0.65 / 0.78 / 0.64 | 0.65 / 0.71 / 0.65 | — / 0.72 / 0.66 |
+| preference_following | 0.96 / 0.98 / 0.94 | 0.82 / 0.89 / 0.71 | 0.89 / 0.93 / 0.82 | — / 0.79 / 0.77 |
+| summarization | 0.86 / 0.89 / 0.83 | 0.62 / 0.68 / 0.48 | 0.66 / 0.82 / 0.56 | — / 0.68 / 0.56 |
+| temporal_reasoning | 0.57 / 0.65 / 0.69 | 0.46 / 0.42 / 0.45 | 0.44 / 0.33 / 0.42 | — / 0.47 / 0.46 |
+
+Item by item:
+
+| System | Items | Same score | Kappa | gpt-4.1-mini higher | Sonnet higher | Halves, gpt-4.1-mini | Halves, Sonnet |
+|---|---|---|---|---|---|---|---|
+| Hindsight | 687 | 79.6% | 0.54 | 15.3% | 5.1% | 3.6% | 13.1% |
+| Honcho | 687 | 63.5% | 0.41 | 31.4% | 5.1% | 1.9% | 25.0% |
+| Mem0 | 687 | 70.9% | 0.51 | 25.2% | 3.9% | 2.6% | 19.7% |
+| Arm A | 670 | 64.8% | 0.35 | 27.6% | 7.6% | 1.9% | 22.1% |
+
+BEAM's old rule, a half counted as 0:
+
+| System | gpt-4.1-mini | Change | Sonnet | Change |
+|---|---|---|---|---|
+| Hindsight | 0.798 | -0.011 | 0.695 | -0.048 |
+| Honcho | 0.732 | -0.003 | 0.474 | -0.088 |
+| Mem0 | 0.640 | -0.011 | 0.504 | -0.047 |
+| Arm A | 0.757 | -0.006 | 0.593 | -0.050 |
+
+The third judge, DeepSeek V4.1 Flash:
+
+| System | DeepSeek | − gpt-4.1-mini | − Sonnet |
+|---|---|---|---|
+| Hindsight | 0.791 [0.745, 0.832] | -0.018 [-0.043, +0.007] | +0.048 [+0.029, +0.068] |
+| Honcho | 0.670 [0.617, 0.723] | -0.065 [-0.101, -0.029] | +0.108 [+0.081, +0.138] |
+| Mem0 | 0.587 [0.533, 0.643] | -0.064 [-0.091, -0.039] | +0.036 [+0.021, +0.052] |
+| Arm A | 0.736 [0.686, 0.784] | -0.027 [-0.064, +0.011] | +0.093 [+0.064, +0.123] |
+
+| Pair | DeepSeek | Signs: gpt-4.1-mini, Sonnet, DeepSeek |
+|---|---|---|
+| Hindsight − Honcho | +0.120 [+0.027, +0.211] separated | + + + |
+| Hindsight − Mem0 | +0.204 [+0.122, +0.277] separated | + + + |
+| Hindsight − Arm A | +0.055 [-0.035, +0.147] | + + + |
+| Honcho − Mem0 | +0.083 [+0.008, +0.164] separated | + + + |
+| Honcho − Arm A | -0.066 [-0.132, +0.009] | − − − |
+| Mem0 − Arm A | -0.149 [-0.224, -0.075] separated | − − − |
+
+| Judges | Hindsight | Honcho | Mem0 | Arm A | All |
+|---|---|---|---|---|---|
+| gpt-4.1-mini, Sonnet | 79.6%, 0.54 | 63.5%, 0.41 | 70.9%, 0.51 | 64.8%, 0.35 | 69.7%, 0.46 |
+| gpt-4.1-mini, DeepSeek | 80.5%, 0.55 | 72.3%, 0.51 | 76.6%, 0.58 | 74.8%, 0.44 | 76.1%, 0.53 |
+| Sonnet, DeepSeek | 82.7%, 0.65 | 79.3%, 0.68 | 82.4%, 0.72 | 78.4%, 0.62 | 80.7%, 0.68 |
+
+Agreement, then kappa. Lowest mean kappa with the other two: gpt-4.1-mini.
+
+- Arm A's lead over the vendors' mean, DeepSeek less gpt-4.1-mini: +0.022 [-0.014, +0.061]
+- Arm A's lead over the vendors' mean, DeepSeek less Sonnet: +0.029 [+0.001, +0.056]
+
+**What it shows**
+
+- **The judge moves the scores a lot, and not evenly.** On the same answers and prompt,
+  Sonnet is lower than gpt-4.1-mini by 0.07 (Hindsight) to 0.17 (Honcho).
+- **It does not reorder the systems.** No pair changes sign between gpt-4.1-mini, Sonnet and
+  DeepSeek. The null result on order is the planned test's answer.
+- **It does change the gaps, and which are beyond noise.** Hindsight's lead over Honcho is
+  0.07 under gpt-4.1-mini and 0.18 under Sonnet; Honcho's over Mem0 is 0.08 and 0.01. Both
+  changes exclude 0 at the corrected level.
+- **gpt-4.1-mini is the outlier**: kappa 0.46 with Sonnet and 0.53 with DeepSeek, which
+  agree with each other at 0.68. It rarely gives halves and is usually the higher. This says
+  which judge differs, not which is right.
+- **The prompt matters little here:** +0.022 [+0.003, +0.041] for Sonnet on arm A between the
+  registered `context` input and BEAM's own. The gap between arm A's two registered scores is
+  mostly the judge.
+- **DeepSeek and its own family:** arm A's lead over the vendors' mean is 0.029
+  [+0.001, +0.056] larger under it than under Sonnet and 0.022 [-0.014, +0.061] larger than
+  under gpt-4.1-mini. A small bias is possible and not shown.
+- **Without the disputed questions** (192 left) no sign changes either. Hindsight − arm A
+  under Sonnet and Honcho − Mem0 under gpt-4.1-mini are no longer separated on the sample.
+
+**Not planned, looked at after the results:** Honcho and Mem0 swap places between their
+published scores and gpt-4.1-mini's. Published, on all 700: Honcho 0.010 behind
+[-0.040, +0.020]. Under gpt-4.1-mini: 0.052 ahead [+0.024, +0.080]. The change is +0.062
+[+0.043, +0.080]. The published gap is itself within noise, so this is a tie that one judge
+turned into a lead, not a reversed result.
+
+**Deviations:** gpt-4.1-mini live, not batched; the third judge, added mid-run (both logged
+above). DeepSeek's grades came from two hosts: Sail Research marked nearly all of Mem0's
+answers and Morph nearly all of the others', so a host effect cannot be separated from Mem0.
+
+**Spend:** $13.47 of the $17 ($4.87 gpt-4.1-mini, $8.59 Sonnet on the Claude key), pilots
+included; DeepSeek $0.32 of its $2.
+
+### Exploratory: hand marks for the three judges (logged 2026-12-23, before the draw)
+
+Not part of H1–H5, and separate from the registered hand check above, which stands. The
+re-marking shows that the judges differ, not which is right. One person marks 100 rubric
+items blind, and each judge is compared with those marks. No model is called.
+
+- **Pool:** every rubric item of the 200-question sample, all four systems, that all three
+  judges marked with BEAM's prompt, without the questions on supermemory's list and arm A's
+  answers that were cut short.
+- **Draw** (`handmark`, seed `hand-marking`): 10 items for each of the ten question types, 4
+  where the three judges give the same score and 6 where they do not. Within those 20
+  strata the draw is systematic, from a random start, over the items ordered by system and
+  then question, so it spreads over the systems and few items share an answer. An item's
+  weight is its stratum's size over the number drawn; every reported figure uses it.
+- **Blind:** the sheet shows the question, the reference answer, the one criterion and the
+  answer as published. It does not name the system, the judges' scores, or whether they
+  disagreed, or say how the items were chosen. The answers are not edited, since the
+  judges read them as they are. The key flags any that name a system or its maker and any
+  whose wording may hint at one ("the log", "observations", "memory"). Blinding to the
+  system is therefore imperfect; blinding to the judges is complete, unless the marker
+  remembers a grade from an earlier report.
+- **Marks:** pass, half, fail (1, 0.5, 0, in BEAM's own terms) or can't tell, and a note. The
+  marker sees the question and the reference answer, which BEAM's prompt does not show the
+  judges.
+- **Analysis, fixed now** (`handmark --marks FILE`): for each judge, how often it gives the
+  hand mark, how often it is higher and lower, the mean of judge less hand and the mean
+  distance; the same on the disagreeing items alone; the three pairs of judges on how often
+  they give the hand mark, at 0.05/3; and the unweighted table of marks. "Can't tell" items
+  are left out and counted. Intervals are cluster bootstraps over conversations. A judge
+  is called *closer* than another only if their interval excludes 0; otherwise the result
+  is that 100 items could not separate them.
+- **Limits:** one marker, so no measure of how far two people would agree, and "right" means
+  agreeing with that one. The agreeing items carry large weights, so each judge's overall
+  agreement is less precise than 100 items suggests; the pairs depend only on the others.
+- **Files:** the sheet and the key hold vendors' answers and stay outside git.
