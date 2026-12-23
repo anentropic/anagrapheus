@@ -70,6 +70,7 @@ from anagrapheus_bench.extract import (
     load_extracted,
     replay_extraction,
 )
+from anagrapheus_bench.handmark import Key, draw_sheet, read_marks, score_marks
 from anagrapheus_bench.judge import OFFICIAL_JUDGE
 from anagrapheus_bench.prices import fetch_prices
 from anagrapheus_bench.published import VENDORS, import_run, read_published
@@ -413,6 +414,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.write:
             Path(args.write).write_text(page)
         print(page)
+    elif command == "handmark":
+        key_path = Path(args.key) / "key.json"
+        if args.marks:
+            key = Key.model_validate_json(key_path.read_text())
+            print(score_marks(key, read_marks(Path(args.marks), key)))
+        else:
+            sample = Path(args.sample).read_text().split()
+            key = draw_sheet(
+                Path(args.runs), _data(args, "beam"), sample, Path(args.dir), Path(args.key)
+            )
+            print(f"{len(key.items)} items of {key.pool} in {args.dir}/sheet.html; key: {key_path}")
     elif command == "handcheck":
         return _handcheck_command(args)
     elif command == "regrade":
@@ -863,6 +875,14 @@ def _parser() -> argparse.ArgumentParser:
     h.add_argument("--runs", default="bench-runs", help="where the run directories are")
     h.add_argument("--data", help=data_help)
     h.add_argument("--dev", action="store_true", help="draw from the development runs")
+
+    m = commands.add_parser("handmark", help="hand marks for the three judges (§17)")
+    m.add_argument("--dir", default="bench-runs/handmark", help="where the sheet goes")
+    m.add_argument("--key", default="bench-runs/handmark-key", help="where the key goes")
+    m.add_argument("--marks", help="score this export instead of drawing a sheet")
+    m.add_argument("--runs", default="bench-runs", help="where the run directories are")
+    m.add_argument("--sample", default="bench-runs/published-sample.txt", help="question ids")
+    m.add_argument("--data", help=data_help)
 
     y = commands.add_parser("replay", help="re-run a run offline from its logs and compare")
     y.add_argument("out")

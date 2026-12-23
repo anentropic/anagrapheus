@@ -55,6 +55,7 @@ __all__ = [
     "estimate",
     "floor_report",
     "score_handcheck",
+    "weighted_estimate",
 ]
 
 CHEAP = "openrouter:deepseek/deepseek-v4.1-flash"
@@ -423,6 +424,19 @@ def estimate(values: Sequence[tuple[str, float]], design: Design, seed: str) -> 
     clusters = _clusters(values)
     draws = _bootstrap(clusters, design.resamples, seed)
     return Estimate(len(values), mean(v for _, v in values), tuple(draws))
+
+
+def weighted_estimate(
+    values: Sequence[tuple[str, float, float]], design: Design, seed: str
+) -> Estimate:
+    """The weighted mean of (conversation, value, weight), bootstrapped the same way."""
+    sums: dict[str, tuple[float, float]] = {}
+    for conversation, value, weight in values:
+        total, weights = sums.get(conversation, (0.0, 0.0))
+        sums[conversation] = (total + weight * value, weights + weight)
+    clusters = [pair for _, pair in sorted(sums.items())]
+    point = sum(total for total, _ in clusters) / sum(weights for _, weights in clusters)
+    return Estimate(len(values), point, tuple(_bootstrap(clusters, design.resamples, seed)))
 
 
 def _contrast(

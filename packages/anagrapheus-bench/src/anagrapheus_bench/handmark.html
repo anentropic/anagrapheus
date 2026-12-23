@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- No network: the answers are other people's text, shown as text and never run. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Hand marking</title>
+<style>
+:root { color-scheme: light dark; --line: light-dark(#d5d5d0, #44443f); --soft: light-dark(#f5f5f1, #262624);
+  --page: light-dark(#fff, #1a1a19); --ink: light-dark(#1d1d1b, #ecece6); --dim: light-dark(#63635c, #a5a59c); --on: light-dark(#1f5fbf, #7fb0ff); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+  padding: 8px 20px; background: var(--page); border-bottom: 1px solid var(--line); }
+progress { width: 150px; }
+#saved { color: var(--dim); font-size: 14px; }
+#saved.bad { color: light-dark(#a01818, #ff9a9a); font-weight: 600; }
+.push { margin-left: auto; }
+button, .file { font: inherit; font-size: 15px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--soft); color: var(--ink); cursor: pointer; }
+button:focus-visible, textarea:focus-visible, .file:focus-within { outline: 2px solid var(--on); outline-offset: 1px; }
+main { display: grid; grid-template-columns: minmax(330px, 5fr) minmax(0, 7fr); gap: 28px; max-width: 1360px; margin: 0 auto; padding: 18px 20px 60px; }
+aside { position: sticky; top: 66px; align-self: start; max-height: calc(100vh - 80px); overflow: auto; padding: 2px; }
+h2 { margin: 16px 0 4px; font-size: 13px; font-weight: 600; color: var(--dim); }
+h2:first-child { margin-top: 0; }
+#question, #reference { white-space: pre-wrap; overflow-wrap: anywhere; }
+#reference { max-height: 30vh; overflow: auto; }
+#criterion { padding: 10px 12px; border: 2px solid var(--on); border-radius: 6px; font-weight: 600; }
+#marks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+#marks button { padding: 10px; text-align: left; }
+#marks button[aria-pressed=true] { background: var(--on); border-color: var(--on); color: var(--page); font-weight: 600; }
+kbd { font: 13px ui-monospace, monospace; opacity: .75; }
+textarea { width: 100%; min-height: 58px; margin-top: 4px; padding: 7px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); }
+#answer { max-width: 74ch; overflow-wrap: anywhere; }
+#answer h3 { font-size: 17px; margin: 18px 0 6px; }
+#answer p, #answer ul, #answer ol { margin: 0 0 10px; }
+#answer pre { white-space: pre-wrap; font-size: 14px; background: var(--soft); padding: 10px; border-radius: 6px; }
+#answer table { border-collapse: collapse; margin: 0 0 12px; font-size: 15px; }
+#answer td { border: 1px solid var(--line); padding: 4px 8px; vertical-align: top; }
+#answer.raw { white-space: pre-wrap; }
+dialog { max-width: 660px; padding: 22px 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h1 { font-size: 21px; margin: 0 0 8px; }
+dialog li { margin-bottom: 6px; }
+#jump { width: 64px; font: inherit; font-size: 15px; padding: 4px; background: var(--page); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } aside { position: static; max-height: none; } }
+</style>
+</head>
+<body>
+<header>
+  <label>Item <input id="jump" type="number" min="1"> of <span id="total"></span></label>
+  <progress id="bar"></progress><span id="count"></span>
+  <span id="saved" role="status"></span>
+  <span class="push"></span>
+  <button id="guide">Guidance <kbd>G</kbd></button>
+  <button id="json">Export JSON</button>
+  <button id="csv">Export CSV</button>
+  <label class="file">Load an export <input id="load" type="file" accept=".json" hidden></label>
+</header>
+<main>
+  <aside>
+    <h2>Criterion to mark</h2><div id="criterion"></div>
+    <div id="marks" role="group" aria-label="Mark"></div>
+    <h2><label for="note">Note, optional <kbd>N</kbd></label></h2><textarea id="note"></textarea>
+    <p><button id="prev">← Back</button> <button id="next">Next →</button> <button id="gap">Next unmarked <kbd>U</kbd></button></p>
+    <h2>Question</h2><div id="question"></div>
+    <h2>Reference answer</h2><div id="reference"></div>
+  </aside>
+  <section>
+    <h2>Answer to mark <button id="raw">Plain text <kbd>R</kbd></button></h2>
+    <div id="answer"></div>
+  </section>
+</main>
+<dialog id="help">
+  <h1>How to mark</h1>
+  <p>Each item is one criterion and one answer. Decide only whether the answer meets that criterion.</p>
+  <ul>
+    <li><b>Pass:</b> the answer fully meets the criterion. The meaning counts, not the wording. The same number, date or amount in another form is the same.</li>
+    <li><b>Half:</b> it meets part of the criterion, or meets it with a minor error.</li>
+    <li><b>Fail:</b> what the criterion asks for is missing or wrong, or the answer does not address the question.</li>
+    <li><b>Can’t tell:</b> the criterion is unclear, or what is shown is not enough to decide.</li>
+  </ul>
+  <p>If the criterion says the answer should <i>not</i> do something, it passes when the answer addresses the question and does not do it.</p>
+  <p>The reference answer is there to help you read the criterion. Where they differ, go by the criterion. Ignore length, tone and layout unless the criterion is about them, and don’t let the rest of the answer raise or lower the mark.</p>
+  <p>There is no expected share of passes, halves or fails. Please don’t open the answer key until you have exported your marks.</p>
+  <p><b>Keys:</b> <kbd>1</kbd> pass, <kbd>2</kbd> half, <kbd>3</kbd> fail, <kbd>4</kbd> can’t tell, <kbd>0</kbd> clear. <kbd>←</kbd> <kbd>→</kbd> move, <kbd>U</kbd> next unmarked, <kbd>N</kbd> note (<kbd>Esc</kbd> leaves it), <kbd>R</kbd> plain text, <kbd>G</kbd> this guidance. A mark moves you to the next item; go back to change it.</p>
+  <p>Marks are saved in this browser as you go. Export now and then as a backup.</p>
+  <form method="dialog"><button autofocus>Start marking</button></form>
+</dialog>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const { sheet, items } = JSON.parse($("data").textContent);
+const MARKS = [["pass", "Pass"], ["half", "Half"], ["fail", "Fail"], ["cant_tell", "Can’t tell"]];
+const STORE = "handmark:" + sheet;
+let at = 0, raw = false, state = {};
+try { state = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { warn(); }
+
+function warn() { $("saved").textContent = "Not saved: export before you close"; $("saved").className = "bad"; }
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(state)); $("saved").textContent = "Saved"; $("saved").className = ""; }
+  catch { warn(); }
+}
+const entry = id => state[id] ??= { mark: "", note: "" };
+const marked = () => items.filter(i => state[i.id]?.mark).length;
+
+function el(tag, text) { const e = document.createElement(tag); if (text !== undefined) inline(e, text); return e; }
+// Bold, italics and code only; everything else stays text.
+function inline(into, text) {
+  const pattern = /\*\*(.+?)\*\*|`([^`]+)`|(?<![\w*])\*([^*\n]+)\*(?![\w*])/g;
+  let from = 0;
+  for (const m of text.matchAll(pattern)) {
+    into.append(text.slice(from, m.index));
+    const tag = m[1] !== undefined ? "strong" : m[2] !== undefined ? "code" : "em";
+    const e = document.createElement(tag);
+    if (tag === "code") e.textContent = m[2]; else inline(e, m[1] ?? m[3]);
+    into.append(e); from = m.index + m[0].length;
+  }
+  into.append(text.slice(from));
+}
+function render(into, text) {
+  into.replaceChildren(); into.className = raw ? "raw" : "";
+  if (raw) { into.textContent = text; return; }
+  let list = null, para = null, table = null, code = null;
+  const close = () => { list = para = table = null; };
+  for (const line of text.split("\n")) {
+    if (/^\s*```/.test(line)) { if (code) code = null; else { close(); into.append(code = document.createElement("pre")); } continue; }
+    if (code) { code.append(line + "\n"); continue; }
+    let m;
+    if (!line.trim()) { para = table = null; continue; }
+    if (m = line.match(/^#{1,6}\s+(.*)/)) { close(); into.append(el("h3", m[1])); continue; }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      if (!table) { close(); into.append(table = document.createElement("table")); }
+      if (!/^[\s|:-]+$/.test(line)) {
+        const row = table.insertRow();
+        for (const c of line.trim().slice(1, -1).split("|")) inline(row.insertCell(), c.trim());
+      }
+      continue;
+    }
+    if (m = line.match(/^(\s*)([-*•]|\d+[.)])\s+(.*)/)) {
+      const kind = /\d/.test(m[2]) ? "ol" : "ul";
+      if (!list || list.dataset.kind !== kind) {
+        close(); into.append(list = document.createElement(kind)); list.dataset.kind = kind;
+      }
+      const li = el("li", m[3]);
+      if (kind === "ol") li.value = parseInt(m[2]);
+      li.style.marginLeft = Math.min(m[1].length, 8) * 8 + "px";
+      list.append(li); para = table = null; continue;
+    }
+    if (list && /^\s{2,}/.test(line) && list.lastChild) { list.lastChild.append(document.createElement("br")); inline(list.lastChild, line.trim()); continue; }
+    if (para) { para.append(document.createElement("br")); inline(para, line); }
+    else { close(); into.append(para = el("p", line)); }
+  }
+}
+function show(to) {
+  at = Math.max(0, Math.min(items.length - 1, to));
+  const item = items[at], mine = entry(item.id);
+  $("jump").value = at + 1; $("total").textContent = items.length;
+  $("criterion").textContent = item.criterion; $("question").textContent = item.question;
+  $("reference").textContent = item.reference; $("note").value = mine.note;
+  render($("answer"), item.answer); paint(); scrollTo(0, 0); $("reference").scrollTop = 0;
+}
+function paint() {
+  const mine = entry(items[at].id).mark;
+  for (const b of $("marks").children) b.setAttribute("aria-pressed", b.dataset.mark === mine);
+  $("bar").max = items.length; $("bar").value = marked(); $("count").textContent = marked() + " marked";
+}
+function gap() {
+  for (let k = 1; k <= items.length; k++) { const i = (at + k) % items.length; if (!state[items[i].id]?.mark) return show(i); }
+  $("saved").textContent = "Every item is marked. Export your marks.";
+}
+function mark(value) {
+  entry(items[at].id).mark = value; save(); paint();
+  if (value && at < items.length - 1) setTimeout(show, 120, at + 1);
+  else if (value && marked() === items.length) $("saved").textContent = "Every item is marked. Export your marks.";
+}
+function download(name, type, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const rows = () => items.map(i => ({ id: i.id, mark: "", note: "", ...state[i.id] }));
+const asJSON = () => JSON.stringify({ sheet, marks: rows() }, null, 1);
+const cell = v => '"' + String(v).replaceAll('"', '""') + '"';
+const asCSV = () => ["sheet,id,mark,note", ...rows().map(r => [sheet, r.id, r.mark, r.note].map(cell).join(","))].join("\r\n") + "\r\n";
+async function load(file) {
+  let got; try { got = JSON.parse(await file.text()); } catch { got = {}; }
+  const known = new Set(items.map(i => i.id)), allowed = new Set(["", ...MARKS.map(m => m[0])]);
+  if (got.sheet !== sheet || !Array.isArray(got.marks)) return alert("That file is not an export of this sheet.");
+  if (marked() && !confirm("Replace the marks here with the ones in the file?")) return;
+  state = {};
+  for (const r of got.marks) if (known.has(r.id) && allowed.has(r.mark)) state[r.id] = { mark: r.mark, note: String(r.note ?? "") };
+  save(); show(at);
+}
+MARKS.forEach(([value, label], i) => {
+  const b = document.createElement("button"); b.dataset.mark = value; b.append(label + " ");
+  const k = document.createElement("kbd"); k.textContent = i + 1; b.append(k);
+  b.onclick = () => { b.blur(); mark(value); }; $("marks").append(b);
+});
+$("note").oninput = () => { entry(items[at].id).note = $("note").value; save(); };
+$("jump").onchange = () => show($("jump").value - 1);
+$("prev").onclick = () => show(at - 1); $("next").onclick = () => show(at + 1); $("gap").onclick = gap;
+$("raw").onclick = () => { raw = !raw; render($("answer"), items[at].answer); };
+$("guide").onclick = () => $("help").showModal();
+$("json").onclick = () => download("hand-marks.json", "application/json", asJSON());
+$("csv").onclick = () => download("hand-marks.csv", "text/csv", asCSV());
+$("load").onchange = e => { if (e.target.files[0]) load(e.target.files[0]); e.target.value = ""; };
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || $("help").open) return;
+  if (e.target.matches("textarea, input")) { if (e.key === "Escape") e.target.blur(); return; }
+  const k = e.key.toLowerCase(), i = "1234".indexOf(k);
+  if (i >= 0) mark(MARKS[i][0]);
+  else if (k === "0") mark("");
+  else if (k === "arrowleft") show(at - 1);
+  else if (k === "arrowright") show(at + 1);
+  else if (k === "u") gap();
+  else if (k === "r") $("raw").click();
+  else if (k === "g") $("guide").click();
+  else if (k === "n") { e.preventDefault(); $("note").focus(); }
+  else return;
+  if (k.startsWith("arrow")) e.preventDefault();
+});
+const first = items.findIndex(i => !state[i.id]?.mark);
+show(first < 0 ? 0 : first);
+if (!marked()) $("help").showModal();
+</script>
+</body>
+</html>
