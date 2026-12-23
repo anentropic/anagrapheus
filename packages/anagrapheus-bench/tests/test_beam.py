@@ -21,7 +21,7 @@ from pydantic_ai.settings import ModelSettings
 
 from anagrapheus.timeline import SQLiteEventStore
 from anagrapheus_bench import beam
-from anagrapheus_bench.cli import load_regrades, regrade, replay_regrades, run
+from anagrapheus_bench.cli import load_regrades, regrade, replay_regrades, replay_run, run
 from anagrapheus_bench.dataset import read_index, select
 from anagrapheus_bench.extract import (
     beliefs_dir,
@@ -42,6 +42,7 @@ from anagrapheus_bench.run import (
     replay_question,
 )
 from anagrapheus_bench.tasks import (
+    ANSWER_INSTRUCTIONS,
     MIN_THINKING_TOKENS,
     BeamTask,
     judge_input,
@@ -592,3 +593,51 @@ def test_cache_reads_and_writes_are_priced_at_their_own_rates() -> None:
     # A snapshot without a write price charges writes as plain input, as before.
     before = Price(input=2.0, output=10.0, cache_read=0.1)
     assert Usage.of(used, before).cost_usd == pytest.approx(400 * 2.0 + 600 * 0.1 + 100.0)
+
+
+def answerer_without_tools(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    calls["answerer_without_tools"] = calls.get("answerer_without_tools", 0) + 1
+    assert info.function_tools == []
+    asked = "".join(str(part) for message in messages for part in message.parts)
+    for content in ("March 15", "March 18", "Noted", "Moved the deadline"):
+        assert content not in asked + (info.instructions or "")
+    return ModelResponse(parts=[TextPart("I don't know.")])
+
+
+FUNCTIONS["answerer_without_tools"] = answerer_without_tools
+
+
+@pytest.mark.anyio
+async def test_the_control_gets_no_tools_and_no_conversation(data: Path, tmp_path: Path) -> None:
+    control = config(arm="none", model="answerer_without_tools")
+    out = tmp_path / "run"
+    out.mkdir()
+    (out / "config.json").write_text(control.model_dump_json())
+    calls.clear()
+    results = await run(control, data, out, models=models)
+    assert results
+    assert calls["answerer_without_tools"] == len(results)
+    for result in results:
+        assert result.error is None
+        assert result.answerer.requests == 1
+        assert result.answerer.tool_calls == 0
+        assert result.seen == []
+    calls.clear()
+    assert await replay_run(data, out, models=models) == (len(results), [])
+    assert calls == {}  # no model was reached
+
+
+def test_the_control_is_told_what_the_arms_are_less_the_tools() -> None:
+    control = ANSWER_INSTRUCTIONS["beam"]["none"]
+    assert "{" not in control
+    for word in ("search", "recall", "belief", "cannot see"):
+        assert word not in control
+    opening, rules = control.split("\n\n", 1)
+    assert "Each session in the log has a date." in opening
+    for arm in ("A", "A-sub", "B"):
+        assert rules in ANSWER_INSTRUCTIONS["beam"][arm]
+
+
+def test_the_control_is_configured_for_beam_only() -> None:
+    with pytest.raises(ValueError, match="BEAM only"):
+        config(arm="none", benchmark="longmemeval")

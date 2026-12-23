@@ -17,6 +17,7 @@ from anagrapheus_bench.analysis import (
     RunSpec,
     analyze,
     draw_handcheck,
+    floor_report,
     score_handcheck,
 )
 from anagrapheus_bench.beam import Question
@@ -346,3 +347,22 @@ def test_a_cut_short_answer_scores_zero_without_a_secondary_grade(
     page = analyze(DESIGN, root, data)
     assert "| B-cheap | 16 | 0.938 | 15 | 0.938 | 15 |" in page
     assert "| 1 |" in next(line for line in page.splitlines() if line.startswith("| B-cheap | 16"))
+
+
+def test_the_floor_report_gives_differences_and_no_verdict(dirs: tuple[Path, Path]) -> None:
+    data, root = dirs
+    control = RunSpec("no tools", "none", "none", CHEAP)
+    a, b, _ = DESIGN.runs
+    design = replace(DESIGN, runs=(control, a, b), hypotheses=())
+    write_run(root, control, every([0.0, 0.0]), every([0.5, 0.0]))
+    write_run(root, a, every([1.0, 0.0]), every([1.0, 0.0]))
+    with pytest.raises(AnalysisError, match="has not been run"):
+        floor_report(design, root, data)
+    write_run(root, b, every([1.0, 1.0]), every([1.0, 1.0]))
+    page = floor_report(design, root, data)
+    first, second = page.split("## Secondary judge")
+    assert "| no tools | 0.000 [0.000, 0.000] |" in first
+    assert "| B-cheap − no tools | +1.000 [+1.000, +1.000] |" in first
+    assert "| A-cheap − no tools | +0.250 [+0.250, +0.250] |" in second
+    assert "supported" not in page
+    assert analysis.FLOOR.conversations == analysis.M3.conversations

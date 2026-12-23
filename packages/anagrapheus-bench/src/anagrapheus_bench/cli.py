@@ -532,7 +532,11 @@ def _extract_command(args: argparse.Namespace) -> int:
 def _analyze_command(args: argparse.Namespace) -> int:
     design = analysis.DEV if args.dev else analysis.M3
     try:
-        page = analysis.analyze(design, Path(args.runs), _data(args, "beam"))
+        if args.floor:
+            floor = analysis.FLOOR_DEV if args.dev else analysis.FLOOR
+            page = analysis.floor_report(floor, Path(args.runs), _data(args, "beam"))
+        else:
+            page = analysis.analyze(design, Path(args.runs), _data(args, "beam"))
     except analysis.AnalysisError as error:
         print(f"cannot analyse: {error}", file=sys.stderr)
         return 1
@@ -725,7 +729,7 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("out", help="run directory, e.g. bench-runs/a-deepseek")
     r.add_argument("--benchmark", choices=benchmarks, default="longmemeval")
     r.add_argument("--data", help=data_help)
-    r.add_argument("--arm", choices=["A", "A-sub", "B"], required=True)
+    r.add_argument("--arm", choices=["A", "A-sub", "B", "none"], required=True)
     r.add_argument("--model", required=True, help="e.g. openrouter:deepseek/deepseek-v4.1-flash")
     r.add_argument("--retriever", help="the retriever's model (arm A-sub only)")
     r.add_argument(
@@ -805,6 +809,9 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument("--runs", default="bench-runs", help="where the run directories are")
     a.add_argument("--data", help=data_help)
     a.add_argument("--dev", action="store_true", help="the development runs, to check the code")
+    a.add_argument(
+        "--floor", action="store_true", help="instead, the no-tools control (exploratory)"
+    )
     a.add_argument("--write", help="also write the report to this file")
 
     h = commands.add_parser("handcheck", help="draw or score M3's blind hand check")

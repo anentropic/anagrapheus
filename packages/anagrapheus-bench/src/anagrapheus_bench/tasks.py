@@ -62,7 +62,7 @@ __all__ = [
     "load_task",
 ]
 
-type Arm = Literal["A", "A-sub", "B"]
+type Arm = Literal["A", "A-sub", "B", "none"]
 type Benchmark = Literal["longmemeval", "beam"]
 
 #: How an answer is put in front of the judge (_design/08 §16, steps 9-11): as written;
@@ -125,13 +125,20 @@ than guessing.
 
 End with a short, direct answer."""
 
+#: The sentence of the BEAM instructions that is about reaching the log with tools.
+_REACH = "The conversations are stored in a log you cannot see until you {access}. "
+
 #: The answering agent's instructions, by benchmark and arm.
 ANSWER_INSTRUCTIONS: dict[Benchmark, dict[Arm, str]] = {
     # No arm B for LongMemEval: it has no extraction to hold beliefs.
     "longmemeval": {
         arm: _LONGMEMEVAL.format(access=_ACCESS[arm]) + _HOW[arm] for arm in ("A", "A-sub")
     },
-    "beam": {arm: _BEAM.format(access=_ACCESS[arm]) + _HOW[arm] for arm in _HOW},
+    # The no-tools control is told the same, less the one sentence about reaching the log.
+    "beam": {
+        "none": _BEAM.replace(_REACH, ""),
+        **{arm: _BEAM.format(access=_ACCESS[arm]) + _HOW[arm] for arm in _HOW},
+    },
 }
 
 

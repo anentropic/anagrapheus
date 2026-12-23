@@ -41,6 +41,8 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DEV",
+    "FLOOR",
+    "FLOOR_DEV",
     "M3",
     "AnalysisError",
     "Design",
@@ -48,6 +50,7 @@ __all__ = [
     "RunSpec",
     "analyze",
     "draw_handcheck",
+    "floor_report",
     "score_handcheck",
 ]
 
@@ -202,6 +205,14 @@ DEV = replace(
         RunSpec("B-cheap", "dev-b-deepseek-flash", "B", CHEAP),
     ),
     conversations=DEV_CONVERSATIONS,
+)
+
+#: The no-tools control beside A-cheap and B-cheap (§17, exploratory): it tests nothing,
+#: so :func:`floor_report` gives means and differences with intervals, and no verdict.
+_CONTROL = RunSpec("no tools", "x-none-deepseek-flash", "none", CHEAP)
+FLOOR = replace(M3, runs=(_CONTROL, M3.run("A-cheap"), M3.run("B-cheap")), hypotheses=())
+FLOOR_DEV = replace(
+    DEV, runs=(replace(_CONTROL, directory="dev-none-deepseek-flash"), *DEV.runs), hypotheses=()
 )
 
 
@@ -367,13 +378,13 @@ def _clusters(values: Iterable[tuple[str, float]]) -> list[tuple[float, int]]:
     return [(sum(v), len(v)) for _, v in sorted(sums.items())]
 
 
-def _bootstrap(clusters: Sequence[tuple[float, int]], resamples: int, seed: str) -> list[float]:
+def _bootstrap(clusters: Sequence[tuple[float, float]], resamples: int, seed: str) -> list[float]:
     """The contrast's mean over questions, for each resample of the clusters; sorted."""
     rng = random.Random(seed)
     k = len(clusters)
     draws: list[float] = []
     for _ in range(resamples):
-        total, count = 0.0, 0
+        total, count = 0.0, 0.0
         for _ in range(k):
             s, n = clusters[rng.randrange(k)]
             total += s
@@ -405,7 +416,7 @@ class Estimate:
         return _percentile(self.draws, tail), _percentile(self.draws, 1 - tail)
 
 
-def _estimate(values: Sequence[tuple[str, float]], design: Design, seed: str) -> Estimate:
+def estimate(values: Sequence[tuple[str, float]], design: Design, seed: str) -> Estimate:
     clusters = _clusters(values)
     draws = _bootstrap(clusters, design.resamples, seed)
     return Estimate(len(values), mean(v for _, v in values), tuple(draws))
@@ -476,9 +487,9 @@ def _decide(
     seed = f"{design.seed}:{hypothesis.name}"
     first = _contrast(hypothesis, runs, design, "primary")
     assert first is not None
-    primary = _estimate(first, design, seed)
+    primary = estimate(first, design, seed)
     second = _contrast(hypothesis, runs, design, "secondary")
-    secondary = _estimate(second, design, seed) if second is not None else None
+    secondary = estimate(second, design, seed) if second is not None else None
     low = _percentile(primary.draws, design.alpha)
     high = _percentile(primary.draws, 1 - design.alpha)
     cost = _cost_claim(hypothesis.cost, runs)
@@ -578,6 +589,55 @@ def analyze(design: Design, root: Path, data: Path) -> str:
 
     lines += _runs_section(design, runs)
     lines += _secondary_section(design, runs)
+    return "\n".join([*lines, ""])
+
+
+def floor_report(design: Design, root: Path, data: Path) -> str:
+    """
+    The design's first run against each of the others, as Markdown: exploratory.
+
+    Mean scores by type under both judges, and each other run's difference from the first,
+    with 95% intervals from the same paired cluster bootstrap the hypotheses use.
+    """
+    runs: dict[str, dict[str, Graded]] = {}
+    for spec in design.runs:
+        loaded = load_run(design, spec, root, data)
+        if loaded is None:
+            raise AnalysisError(f"{spec.label} ({spec.directory}) has not been run")
+        runs[spec.label] = loaded
+    control = design.runs[0].label
+    rows = [(label, ((label, 1.0),)) for label in runs] + [
+        (f"{label} − {control}", ((label, 1.0), (control, -1.0)))
+        for label in runs
+        if label != control
+    ]
+    lines = [
+        "# The no-tools control (exploratory)",
+        "",
+        f"{len(runs[control])} questions, {len(design.conversations)} conversations. Mean "
+        "score, or difference in it, with its 95% interval (cluster bootstrap over",
+        f"conversations, {design.resamples:,} resamples). No hypothesis is tested here.",
+    ]
+    judges: tuple[Literal["primary", "secondary"], ...] = ("primary", "secondary")
+    for judge in judges:
+        name, shown = design.primary if judge == "primary" else design.secondary
+        lines += ["", f"## {judge.capitalize()} judge: {name} ({shown})", ""]
+        lines += ["| | all | " + " | ".join(design.types) + " |"]
+        lines += ["|---|---|" + "---|" * len(design.types)]
+        for label, weights in rows:
+            cells: list[str] = []
+            for types in (None, *((t,) for t in design.types)):
+                row = Hypothesis(label, "", weights, "superiority", types=types)
+                values = _contrast(row, runs, design, judge)
+                if values is None:
+                    cells.append("—")
+                    continue
+                e = estimate(values, design, f"{design.seed}:floor:{label}:{types}")
+                sign = "+" if len(weights) > 1 else ""
+                low, high = e.interval(0.95)
+                cells.append(f"{e.value:{sign}.3f} [{low:{sign}.3f}, {high:{sign}.3f}]")
+            lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    lines += _runs_section(design, runs)
     return "\n".join([*lines, ""])
 
 
@@ -683,7 +743,7 @@ def _secondary_section(design: Design, runs: Mapping[str, Mapping[str, Graded]])
             one = replace(h, types=(t,))
             values = _contrast(one, runs, design, "primary")
             assert values is not None
-            e = _estimate(values, design, f"{design.seed}:{h.name}:{t}")
+            e = estimate(values, design, f"{design.seed}:{h.name}:{t}")
             test = ""
             if len(h.labels) == 2:
                 x, y = (runs[label] for label in h.labels)

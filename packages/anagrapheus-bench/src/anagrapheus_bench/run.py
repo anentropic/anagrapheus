@@ -13,6 +13,8 @@ The arms differ only in the tools the answering agent holds (_design/08 §5):
 - ``A``: the search tools itself (inline search).
 - ``A-sub``: one ``recall`` tool, backed by a retriever agent holding the search tools.
 - ``B``: the search tools and the belief tools, over an extraction (BEAM only).
+- ``none``: no tools, and nothing from the conversation: the floor (BEAM only, _design/08
+  §17, exploratory).
 """
 
 from __future__ import annotations
@@ -154,6 +156,8 @@ class RunConfig(BaseModel, frozen=True):
             )
         if arm == "B" and benchmark != "beam":
             raise ValueError("arm B runs on BEAM only")
+        if arm == "none" and benchmark != "beam":
+            raise ValueError("the no-tools control runs on BEAM only")
         return cls(
             benchmark=benchmark,
             arm=arm,
@@ -273,6 +277,9 @@ async def answer_question(
             assert haystack.beliefs is not None
             beliefs = BeliefTools.over(haystack.beliefs, haystack.connection, seen=tools.seen)
             toolsets = [beliefs.toolset(), tools.toolset()]
+        elif config.arm == "none":
+            # The haystack is open only for the evidence labels kept with the result.
+            toolsets = []
         else:
             assert config.retriever is not None
             recall = Recall(_pinned(models(config.retriever), resolver), tools, question=prompt)
