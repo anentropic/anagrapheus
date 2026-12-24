@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
+__all__ = ["CheckedModel"]
+
 
 class CheckedModel(BaseModel):
     """

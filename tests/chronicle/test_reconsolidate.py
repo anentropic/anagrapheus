@@ -137,9 +137,8 @@ def test_the_sync_variant_refuses_an_async_summarizer_without_writing(rig: Rig) 
     async def summarize(events: Sequence[StoredEvent]) -> Consolidation:
         raise AssertionError("never awaited")
 
-    # The type checker already rejects this; the runtime check is for untyped callers.
     with pytest.raises(TypeError, match="reconsolidate_async"):
-        reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # ty: ignore[invalid-argument-type]
+        reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # ty: ignore[invalid-argument-type] -- the runtime check is for untyped callers
 
     assert [a.section_id for a in rig.anchors.all()] == [original.section_id]
 
@@ -161,8 +160,7 @@ def test_the_sync_variant_cancels_a_task_it_cannot_await(rig: Rig) -> None:
 
     async def main() -> None:
         with pytest.raises(TypeError, match="reconsolidate_async"):
-            # the checker rejects this too; the runtime check is for untyped callers
-            reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # ty: ignore[invalid-argument-type]
+            reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # ty: ignore[invalid-argument-type] -- the runtime check is for untyped callers
         await asyncio.sleep(0)
 
     asyncio.run(main())
