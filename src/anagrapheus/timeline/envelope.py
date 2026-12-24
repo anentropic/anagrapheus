@@ -14,7 +14,9 @@ import uuid
 from datetime import UTC, datetime
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, JsonValue
+from pydantic import AwareDatetime, Field, JsonValue
+
+from anagrapheus.typed import CheckedModel
 
 __all__ = ["DomainEvent", "Envelope", "PendingEvent", "StoredEvent"]
 
@@ -23,7 +25,7 @@ def _utcnow() -> datetime:
     return datetime.now(tz=UTC)
 
 
-class Envelope(BaseModel, frozen=True):
+class Envelope(CheckedModel, frozen=True):
     """
     Metadata for one event.
 
@@ -48,7 +50,7 @@ class Envelope(BaseModel, frozen=True):
     created_at: AwareDatetime = Field(default_factory=_utcnow)
 
 
-class DomainEvent(BaseModel, frozen=True):
+class DomainEvent(CheckedModel, frozen=True):
     """
     Base class for event payloads.
 
@@ -58,14 +60,14 @@ class DomainEvent(BaseModel, frozen=True):
     """
 
 
-class PendingEvent(BaseModel, frozen=True):
+class PendingEvent(CheckedModel, frozen=True):
     """An event awaiting append: envelope plus serialized payload, no ``seq`` yet."""
 
     envelope: Envelope
     payload: dict[str, JsonValue]
 
 
-class StoredEvent(BaseModel, frozen=True):
+class StoredEvent(CheckedModel, frozen=True):
     """
     An event as read back from the store.
 

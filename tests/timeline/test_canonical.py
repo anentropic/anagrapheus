@@ -7,34 +7,34 @@ import pytest
 from anagrapheus.timeline._canonical import canonical_json, sha256_hex
 
 
-def test_sorted_keys_no_whitespace():
+def test_sorted_keys_no_whitespace() -> None:
     assert canonical_json({"b": 1, "a": 2}) == '{"a":2,"b":1}'
 
 
-def test_insertion_order_irrelevant():
+def test_insertion_order_irrelevant() -> None:
     assert sha256_hex({"a": 1, "b": 2}) == sha256_hex({"b": 2, "a": 1})
 
 
-def test_nested_structures_normalized():
+def test_nested_structures_normalized() -> None:
     assert canonical_json({"x": [{"b": None, "a": True}]}) == '{"x":[{"a":true,"b":null}]}'
 
 
-def test_nfc_normalization_of_strings_and_keys():
+def test_nfc_normalization_of_strings_and_keys() -> None:
     composed = "é"  # U+00E9
     decomposed = unicodedata.normalize("NFD", composed)  # e + combining accent
     assert composed != decomposed
     assert sha256_hex({composed: composed}) == sha256_hex({decomposed: decomposed})
 
 
-def test_non_ascii_not_escaped():
+def test_non_ascii_not_escaped() -> None:
     assert canonical_json({"k": "é"}) == '{"k":"é"}'
 
 
-def test_value_difference_changes_hash():
+def test_value_difference_changes_hash() -> None:
     assert sha256_hex({"a": 1}) != sha256_hex({"a": 2})
 
 
-def test_tuples_and_abstract_mappings_normalize():
+def test_tuples_and_abstract_mappings_normalize() -> None:
     import unicodedata as ud
     from types import MappingProxyType
 
@@ -43,7 +43,7 @@ def test_tuples_and_abstract_mappings_normalize():
     assert canonical_json(MappingProxyType({"a": 1})) == '{"a":1}'
 
 
-def test_nfc_key_collision_rejected():
+def test_nfc_key_collision_rejected() -> None:
     import unicodedata as ud
 
     composed = "é"
@@ -52,7 +52,7 @@ def test_nfc_key_collision_rejected():
         canonical_json({composed: 1, decomposed: 2})
 
 
-def test_nan_and_infinity_rejected():
+def test_nan_and_infinity_rejected() -> None:
     with pytest.raises(ValueError):
         canonical_json({"x": float("nan")})
     with pytest.raises(ValueError):

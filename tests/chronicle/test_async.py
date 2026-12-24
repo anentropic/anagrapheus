@@ -61,7 +61,7 @@ def install(rig: Rig, summarize: AwaitedSummary) -> Projector:
     return Projector(rig.store, rig.fold._reader, [fold])  # noqa: SLF001
 
 
-def test_an_async_summarizer_consolidates_inside_a_running_loop(rig: Rig):
+def test_an_async_summarizer_consolidates_inside_a_running_loop(rig: Rig) -> None:
     """The pins resolve through the ledger's awaited path, on the loop's own thread."""
     ledger = PinLedger(rig.store, rig.types)
     drawn: list[int] = []
@@ -83,7 +83,7 @@ def test_an_async_summarizer_consolidates_inside_a_running_loop(rig: Rig):
     assert len(promoted) == 2
 
 
-def test_an_async_consolidation_replays_bit_exact(rig: Rig):
+def test_an_async_consolidation_replays_bit_exact(rig: Rig) -> None:
     """Committed pins replay through the awaited rebuild without reaching the model."""
     ledger = PinLedger(rig.store, rig.types)
     drawn: list[int] = []
@@ -106,14 +106,14 @@ def test_an_async_consolidation_replays_bit_exact(rig: Rig):
     assert replay.divergence is None
 
 
-def test_a_sync_summarizer_works_under_catch_up_async(rig: Rig):
+def test_a_sync_summarizer_works_under_catch_up_async(rig: Rig) -> None:
     rig.append(rig.step("a"), rig.close("one"))
     asyncio.run(rig.projector.catch_up_async())
     assert rig.summarizer.calls == [(1, 2)]
     assert [a.section_id for a in rig.anchors.all()] == ["1-2"]
 
 
-def test_catch_up_refuses_an_async_summarizer_without_drawing(tmp_path: Path):
+def test_catch_up_refuses_an_async_summarizer_without_drawing(tmp_path: Path) -> None:
     """The synchronous path cannot await the draw, so it says which path can."""
     rig = build_rig(tmp_path / "chronicle.db")
     try:
@@ -130,7 +130,7 @@ def test_catch_up_refuses_an_async_summarizer_without_drawing(tmp_path: Path):
         rig.store.close()
 
 
-def test_a_failed_async_draw_leaves_the_chronicle_and_position_unchanged(rig: Rig):
+def test_a_failed_async_draw_leaves_the_chronicle_and_position_unchanged(rig: Rig) -> None:
     class Failing:
         async def __call__(self, events: Sequence[StoredEvent]) -> Consolidation:
             await asyncio.sleep(0)
@@ -153,7 +153,7 @@ def test_a_failed_async_draw_leaves_the_chronicle_and_position_unchanged(rig: Ri
     assert rig.store.read_position(FOLD_NAME) == 0
 
 
-def test_rebuild_refuses_an_async_summarizer_before_resetting(rig: Rig):
+def test_rebuild_refuses_an_async_summarizer_before_resetting(rig: Rig) -> None:
     """The old sections survive, since no synchronous redraw could replace them."""
     rig.append(rig.step("a"), rig.close("one"))
     rig.projector.catch_up()
@@ -173,7 +173,7 @@ def test_rebuild_refuses_an_async_summarizer_before_resetting(rig: Rig):
     assert drawn == []
 
 
-def test_a_marked_async_summarizer_is_refused_without_being_called(rig: Rig):
+def test_a_marked_async_summarizer_is_refused_without_being_called(rig: Rig) -> None:
     """Recognised before the call, so not even its synchronous part runs."""
     calls: list[int] = []
 
@@ -198,7 +198,7 @@ def test_a_marked_async_summarizer_is_refused_without_being_called(rig: Rig):
     assert calls == []
 
 
-def test_an_unrecognised_awaitable_is_cancelled_by_the_synchronous_path(rig: Rig):
+def test_an_unrecognised_awaitable_is_cancelled_by_the_synchronous_path(rig: Rig) -> None:
     """A plain function returning a task is found out only by its result, then cancelled."""
     drawn: list[int] = []
 

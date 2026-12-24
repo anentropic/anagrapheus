@@ -55,7 +55,9 @@ def make_types() -> EventTypeRegistry:
     return types
 
 
-def open_stack(path: Path, types: EventTypeRegistry):
+def open_stack(
+    path: Path, types: EventTypeRegistry
+) -> tuple[SQLiteEventStore, SQLiteIdentityStore, Projector, IdentityRegistry]:
     """Everything wired over one file, as a composition root would do it."""
     store = SQLiteEventStore(path)
     identity_store = SQLiteIdentityStore(store.connection)
@@ -64,7 +66,7 @@ def open_stack(path: Path, types: EventTypeRegistry):
     return store, identity_store, projector, IdentityRegistry(identity_store, ladder=LADDER)
 
 
-def test_milestone_2_acceptance(tmp_path: Path):
+def test_milestone_2_acceptance(tmp_path: Path) -> None:
     path = tmp_path / "agent.db"
     types = make_types()
     store, identity_store, projector, registry = open_stack(path, types)

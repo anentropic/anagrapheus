@@ -22,7 +22,7 @@ its stream.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from pydantic_ai.models import StreamedResponse
 
@@ -56,27 +56,33 @@ class PinnedStreamedResponse(StreamedResponse):
         self._finished = state == "complete"
         self._cancelled = state == "interrupted"
 
+    @override
     async def _get_event_iterator(self) -> AsyncIterator[ModelResponseStreamEvent]:
         """Surface each pinned part whole, in order."""
         for index, part in enumerate(self.pinned.parts):
             event = self._parts_manager.handle_part(vendor_part_id=index, part=part)
             yield event
 
+    @override
     async def close_stream(self) -> None:
         """Nothing to close: there was never a connection."""
 
     @property
+    @override
     def model_name(self) -> str:
         return self.pinned.model_name or ""
 
     @property
+    @override
     def provider_name(self) -> str | None:
         return self.pinned.provider_name
 
     @property
+    @override
     def provider_url(self) -> str | None:
         return self.pinned.provider_url
 
     @property
+    @override
     def timestamp(self) -> datetime:
         return self.pinned.timestamp

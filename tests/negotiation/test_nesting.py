@@ -27,10 +27,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from uuid import UUID
 
+    from examples.negotiation.nesting import Interpret
     from examples.negotiation.table import Table
 
 
-def _interpret(table: Table):
+def _interpret(table: Table) -> Interpret:
     return table.interpret()
 
 
@@ -62,7 +63,7 @@ def _stated(table: Table, *, party: str, clause: UUID, position: str) -> UUID:
 # -- nested belief is never stored -----------------------------------------------------
 
 
-def test_deriving_a_model_writes_nothing(table: Table):
+def test_deriving_a_model_writes_nothing(table: Table) -> None:
     """
     Nested belief is never stored, made mechanical rather than trusted.
 
@@ -92,7 +93,7 @@ def test_deriving_a_model_writes_nothing(table: Table):
     assert writes == [], "a derived model is built from reads only, and never stored"
 
 
-def test_a_view_cannot_reach_another_partys_private_scope(table: Table):
+def test_a_view_cannot_reach_another_partys_private_scope(table: Table) -> None:
     """
     A party models another only from its own beliefs, enforced rather than conventional.
 
@@ -136,7 +137,7 @@ def test_a_view_cannot_reach_another_partys_private_scope(table: Table):
     assert not any(getattr(value, "__self__", None) is table.core for value in vars(view).values())
 
 
-def test_a_view_sees_parties_and_clauses_seated_after_it_was_built(table: Table):
+def test_a_view_sees_parties_and_clauses_seated_after_it_was_built(table: Table) -> None:
     """
     A view reads live tables, not a snapshot of them.
 
@@ -161,7 +162,7 @@ def test_a_view_sees_parties_and_clauses_seated_after_it_was_built(table: Table)
 # -- the case the stored design could not represent --------------------------------------
 
 
-def test_a_false_belief_survives_the_world_moving(table: Table):
+def test_a_false_belief_survives_the_world_moving(table: Table) -> None:
     """
     The guard-and-courier case, translated — **the assertion a stored model cannot make**.
 
@@ -206,7 +207,7 @@ def test_a_false_belief_survives_the_world_moving(table: Table):
     assert second not in own_model.over, "the reversal was gated out, not merely outvoted"
 
 
-def test_the_gate_is_belief_not_truth(table: Table):
+def test_the_gate_is_belief_not_truth(table: Table) -> None:
     """
     Access-beliefs are *"allowed to diverge from the true witness set"*.
 
@@ -228,7 +229,7 @@ def test_the_gate_is_belief_not_truth(table: Table):
     assert belief_of(table.view("uk"), ("uk",), position, interpret=_interpret(table)) is None
 
 
-def test_ignorance_makes_an_empty_model_not_a_wrong_one(table: Table):
+def test_ignorance_makes_an_empty_model_not_a_wrong_one(table: Table) -> None:
     """
     Ignorance makes an empty model, not a wrong one.
 
@@ -250,7 +251,7 @@ def test_ignorance_makes_an_empty_model_not_a_wrong_one(table: Table):
 # -- the tower ---------------------------------------------------------------------------
 
 
-def test_second_order_is_not_reducible_to_first(table: Table):
+def test_second_order_is_not_reducible_to_first(table: Table) -> None:
     """
     A party can be right about the world and wrong about another's belief.
 
@@ -294,7 +295,7 @@ def test_second_order_is_not_reducible_to_first(table: Table):
     assert first != second, "the two levels genuinely disagree"
 
 
-def test_a_remark_carries_access_so_the_second_level_can_fill(table: Table):
+def test_a_remark_carries_access_so_the_second_level_can_fill(table: Table) -> None:
     """
     The complement, and why the level-2 blank above is a gate and not a dead end.
 
@@ -316,7 +317,7 @@ def test_a_remark_carries_access_so_the_second_level_can_fill(table: Table):
     )
 
 
-def test_depth_bottoms_out_at_the_cap(table: Table):
+def test_depth_bottoms_out_at_the_cap(table: Table) -> None:
     """
     Depth is capped at 3, raisable per query — as a limit on realisation.
 
@@ -344,7 +345,7 @@ def test_depth_bottoms_out_at_the_cap(table: Table):
 # -- nothing caches a derived model -------------------------------------------------------
 
 
-def test_no_cache_reintroduces_the_staleness_the_no_store_rule_dissolves(table: Table):
+def test_no_cache_reintroduces_the_staleness_the_no_store_rule_dissolves(table: Table) -> None:
     """
     Nothing about a derived model is cached: worth an assertion rather than a promise.
 
@@ -370,7 +371,7 @@ def test_no_cache_reintroduces_the_staleness_the_no_store_rule_dissolves(table: 
 
 
 @pytest.mark.parametrize("chain", [("uk",), ("uk", "eu")])
-def test_a_derived_model_is_not_a_belief_state(table: Table, chain: tuple[str, ...]):
+def test_a_derived_model_is_not_a_belief_state(table: Table, chain: tuple[str, ...]) -> None:
     """
     It cannot be handed back to ``doxastica`` even by accident.
 
@@ -385,7 +386,7 @@ def test_a_derived_model_is_not_a_belief_state(table: Table, chain: tuple[str, .
     assert derived.chain == chain
 
 
-def test_a_remark_supersedes_a_statement_in_the_fold(table: Table):
+def test_a_remark_supersedes_a_statement_in_the_fold(table: Table) -> None:
     """
     The domain's asymmetry, and why it needs no rule of its own.
 

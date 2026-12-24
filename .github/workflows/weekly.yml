@@ -273,7 +273,7 @@ jobs:
                If you could not fix it, comment with what you found instead and commit nothing.
           claude_args: |
             --max-turns 80
-            --allowedTools "Read,Edit,Write,Glob,Grep,WebFetch,Bash(uv sync:*),Bash(uv lock:*),Bash(uv run pytest:*),Bash(uv run basedpyright:*),Bash(uv run ruff:*),Bash(prek run:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment:*),Bash(gh pr view:*),Bash(ls:*),Bash(cat:*),Bash(grep:*)"
+            --allowedTools "Read,Edit,Write,Glob,Grep,WebFetch,Bash(uv sync:*),Bash(uv lock:*),Bash(uv run pytest:*),Bash(uv run ty:*),Bash(uv run ruff:*),Bash(prek run:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment:*),Bash(gh pr view:*),Bash(ls:*),Bash(cat:*),Bash(grep:*)"
 
       - name: Push Claude's fix
         id: push

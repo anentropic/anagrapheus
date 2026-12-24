@@ -81,7 +81,7 @@ def _sites(path: Path) -> list[str]:
     ]
 
 
-def test_docstrings_carry_no_design_citations():
+def test_docstrings_carry_no_design_citations() -> None:
     sites = [site for path in sorted(SRC.rglob("*.py")) for site in _sites(path)]
     assert not sites, "design citations in docstrings:\n" + "\n".join(sites)
 
@@ -110,7 +110,7 @@ def _token_sites(path: Path) -> list[str]:
     return sites
 
 
-def test_test_comments_and_strings_carry_no_design_citations():
+def test_test_comments_and_strings_carry_no_design_citations() -> None:
     # This module's own pattern and samples are citations on purpose, so only its
     # docstrings are checked.
     here = Path(__file__).resolve()
@@ -119,7 +119,7 @@ def test_test_comments_and_strings_carry_no_design_citations():
     assert not sites, "design citations in test comments or strings:\n" + "\n".join(sites)
 
 
-def test_workflows_carry_no_design_citations():
+def test_workflows_carry_no_design_citations() -> None:
     sites = [
         site
         for path in sorted(WORKFLOWS.glob("*.y*ml"))
@@ -129,7 +129,7 @@ def test_workflows_carry_no_design_citations():
     assert not sites, "design citations in workflows:\n" + "\n".join(sites)
 
 
-def test_the_pattern_matches_citations_and_not_prose():
+def test_the_pattern_matches_citations_and_not_prose() -> None:
     cited = ("R58", "U42", "doc 00", "Doc 00", "notes 07", "§3a", "NVM 16:96", "_design/v2")
     prose = ("RGB", "a Reader", "U+2014", "the docs", "a note", "proposed", "ratified")
     for text in (*cited, "RATIFIED", "PROPOSED"):

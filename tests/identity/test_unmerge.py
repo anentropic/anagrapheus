@@ -51,14 +51,14 @@ def _kinds(rig: Rig, entity_id: UUID) -> list[str]:
 # -- the cycle check on merge ----------------------------------------------------------
 
 
-def test_merge_with_the_registry_refuses_a_reverse_merge(rig: Rig):
+def test_merge_with_the_registry_refuses_a_reverse_merge(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
 
     with pytest.raises(MergeCycle, match="would close a cycle"):
         merge(rig.types, kept=absorbed, absorbed=kept, identity=rig.registry)
 
 
-def test_merge_with_the_registry_refuses_a_cycle_through_a_chain(rig: Rig):
+def test_merge_with_the_registry_refuses_a_cycle_through_a_chain(rig: Rig) -> None:
     a, ea = establish(rig.types, "a", provenance="x")
     b, eb = establish(rig.types, "b", provenance="x")
     c, ec = establish(rig.types, "c", provenance="x")
@@ -74,7 +74,7 @@ def test_merge_with_the_registry_refuses_a_cycle_through_a_chain(rig: Rig):
         merge(rig.types, kept=a, absorbed=c, identity=rig.registry)
 
 
-def test_merge_with_the_registry_allows_a_merge_that_closes_nothing(rig: Rig):
+def test_merge_with_the_registry_allows_a_merge_that_closes_nothing(rig: Rig) -> None:
     a, ea = establish(rig.types, "a", provenance="x")
     b, eb = establish(rig.types, "b", provenance="x")
     c, ec = establish(rig.types, "c", provenance="x")
@@ -85,7 +85,7 @@ def test_merge_with_the_registry_allows_a_merge_that_closes_nothing(rig: Rig):
     assert rig.registry.canonical(a) == c
 
 
-def test_merge_with_the_registry_refuses_an_entity_already_merged(rig: Rig):
+def test_merge_with_the_registry_refuses_an_entity_already_merged(rig: Rig) -> None:
     """B is in A; merging B into C as well has to withdraw the first merge first."""
     kept, absorbed = _pair(rig)
     other, e = establish(rig.types, "other", provenance="x")
@@ -95,7 +95,7 @@ def test_merge_with_the_registry_refuses_an_entity_already_merged(rig: Rig):
         merge(rig.types, kept=other, absorbed=absorbed, identity=rig.registry)
 
 
-def test_merge_with_the_registry_refuses_the_same_merge_twice(rig: Rig):
+def test_merge_with_the_registry_refuses_the_same_merge_twice(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
 
     with pytest.raises(AlreadyMerged, match="unmerge it first"):
@@ -105,7 +105,7 @@ def test_merge_with_the_registry_refuses_the_same_merge_twice(rig: Rig):
 # -- the check on unmerge --------------------------------------------------------------
 
 
-def test_unmerge_refuses_a_pair_that_is_not_merged(rig: Rig):
+def test_unmerge_refuses_a_pair_that_is_not_merged(rig: Rig) -> None:
     a, ea = establish(rig.types, "a", provenance="x")
     b, eb = establish(rig.types, "b", provenance="x")
     rig.commit(ea, eb)
@@ -114,14 +114,14 @@ def test_unmerge_refuses_a_pair_that_is_not_merged(rig: Rig):
         unmerge(rig.types, rig.registry, kept=a, absorbed=b)
 
 
-def test_unmerge_refuses_the_pair_the_wrong_way_round(rig: Rig):
+def test_unmerge_refuses_the_pair_the_wrong_way_round(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
 
     with pytest.raises(NotMerged, match="is not merged"):
         unmerge(rig.types, rig.registry, kept=absorbed, absorbed=kept)
 
 
-def test_unmerge_refuses_a_merge_that_is_only_indirect(rig: Rig):
+def test_unmerge_refuses_a_merge_that_is_only_indirect(rig: Rig) -> None:
     """An unmerge withdraws one merge; A into B into C is not a merge of A into C."""
     a, ea = establish(rig.types, "a", provenance="x")
     b, eb = establish(rig.types, "b", provenance="x")
@@ -138,7 +138,7 @@ def test_unmerge_refuses_a_merge_that_is_only_indirect(rig: Rig):
         unmerge(rig.types, rig.registry, kept=c, absorbed=a)
 
 
-def test_an_unmerge_may_not_name_one_entity_twice():
+def test_an_unmerge_may_not_name_one_entity_twice() -> None:
     entity_id = uuid.uuid7()
     with pytest.raises(ValueError, match="unmerged from itself"):
         Unmerged(kept=entity_id, absorbed=entity_id)
@@ -147,7 +147,7 @@ def test_an_unmerge_may_not_name_one_entity_twice():
 # -- what the projection does ----------------------------------------------------------
 
 
-def test_unmerge_restores_resolution_of_both_entities_forms(rig: Rig):
+def test_unmerge_restores_resolution_of_both_entities_forms(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     assert rig.registry.resolve("acme-uk").sole() == kept
 
@@ -167,7 +167,7 @@ def test_unmerge_restores_resolution_of_both_entities_forms(rig: Rig):
     assert rig.registry.resolve("acme-uk").candidates[0].stance == "believed"
 
 
-def test_a_form_both_entities_recorded_stays_on_both(rig: Rig):
+def test_a_form_both_entities_recorded_stays_on_both(rig: Rig) -> None:
     kept, e1 = establish(rig.types, "acme", provenance="crm")
     absorbed, e2 = establish(rig.types, "acme-old", provenance="import")
     rig.commit(
@@ -188,7 +188,7 @@ def test_a_form_both_entities_recorded_stays_on_both(rig: Rig):
     }
 
 
-def test_a_form_the_survivor_recorded_after_the_merge_stays_on_it_too(rig: Rig):
+def test_a_form_the_survivor_recorded_after_the_merge_stays_on_it_too(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     rig.commit(alias(rig.types, kept, "acme-uk", "certain"))
 
@@ -200,7 +200,7 @@ def test_a_form_the_survivor_recorded_after_the_merge_stays_on_it_too(rig: Rig):
     }
 
 
-def test_a_form_a_later_split_moved_elsewhere_stays_where_it_went(rig: Rig):
+def test_a_form_a_later_split_moved_elsewhere_stays_where_it_went(rig: Rig) -> None:
     """The split was its own judgment about that form; the unmerge does not undo it."""
     kept, absorbed = _pair(rig)
     carved = uuid.uuid7()
@@ -212,7 +212,7 @@ def test_a_form_a_later_split_moved_elsewhere_stays_where_it_went(rig: Rig):
     assert rig.registry.resolve("acme-old").sole() == absorbed
 
 
-def test_an_entity_merged_into_the_absorbed_one_comes_back_with_it(rig: Rig):
+def test_an_entity_merged_into_the_absorbed_one_comes_back_with_it(rig: Rig) -> None:
     """X into B, then B into A. Withdrawing B from A gives B back X's forms too."""
     a, ea = establish(rig.types, "a", provenance="x")
     b, eb = establish(rig.types, "b", provenance="x")
@@ -233,7 +233,7 @@ def test_an_entity_merged_into_the_absorbed_one_comes_back_with_it(rig: Rig):
     assert rig.registry.resolve("a").sole() == a
 
 
-def test_an_unmerge_breaks_a_merge_cycle(rig: Rig):
+def test_an_unmerge_breaks_a_merge_cycle(rig: Rig) -> None:
     """
     A cycle a projection already holds is no longer permanent.
 
@@ -257,7 +257,7 @@ def test_an_unmerge_breaks_a_merge_cycle(rig: Rig):
     assert rig.registry.resolve("b").sole() == b
 
 
-def test_history_keeps_the_merge_and_records_the_unmerge(rig: Rig):
+def test_history_keeps_the_merge_and_records_the_unmerge(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     at = rig.commit(unmerge(rig.types, rig.registry, kept=kept, absorbed=absorbed))
 
@@ -270,7 +270,7 @@ def test_history_keeps_the_merge_and_records_the_unmerge(rig: Rig):
     )
 
 
-def test_an_unmerge_matching_no_merge_is_a_recorded_no_op(rig: Rig):
+def test_an_unmerge_matching_no_merge_is_a_recorded_no_op(rig: Rig) -> None:
     """
     Built by hand, past the helper's check: the fold records it and changes nothing.
 
@@ -295,7 +295,7 @@ def test_an_unmerge_matching_no_merge_is_a_recorded_no_op(rig: Rig):
     assert after["identity_rekeys"] == before["identity_rekeys"]
 
 
-def test_a_second_unmerge_of_the_same_pair_is_a_no_op(rig: Rig):
+def test_a_second_unmerge_of_the_same_pair_is_a_no_op(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     pending = unmerge(rig.types, rig.registry, kept=kept, absorbed=absorbed)
     rig.commit(pending)
@@ -307,7 +307,7 @@ def test_a_second_unmerge_of_the_same_pair_is_a_no_op(rig: Rig):
     assert _kinds(rig, absorbed)[-1] == "unmerge_ignored"
 
 
-def test_a_merge_after_an_unmerge_merges_again(rig: Rig):
+def test_a_merge_after_an_unmerge_merges_again(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     rig.commit(unmerge(rig.types, rig.registry, kept=kept, absorbed=absorbed))
 
@@ -320,7 +320,7 @@ def test_a_merge_after_an_unmerge_merges_again(rig: Rig):
 # -- the belief-layer seam -------------------------------------------------------------
 
 
-def test_unmerge_emits_split_shaped_rekeys_from_the_survivor(rig: Rig):
+def test_unmerge_emits_split_shaped_rekeys_from_the_survivor(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     before = rig.store.last_seq()
 
@@ -333,7 +333,7 @@ def test_unmerge_emits_split_shaped_rekeys_from_the_survivor(rig: Rig):
     assert len({r.seq for r in rekeys}) == 1
 
 
-def test_a_no_op_unmerge_emits_no_rekeys(rig: Rig):
+def test_a_no_op_unmerge_emits_no_rekeys(rig: Rig) -> None:
     a, ea = establish(rig.types, "a", provenance="x")
     b, eb = establish(rig.types, "b", provenance="x")
     before = rig.commit(ea, eb)
@@ -365,7 +365,7 @@ def _story(rig: Rig) -> None:
     rig.commit(merge(rig.types, kept=kept, absorbed=absorbed))
 
 
-def test_rebuild_reproduces_a_history_with_unmerges(rig: Rig):
+def test_rebuild_reproduces_a_history_with_unmerges(rig: Rig) -> None:
     _story(rig)
     incremental = snapshot(rig.store.connection)
 
@@ -374,7 +374,7 @@ def test_rebuild_reproduces_a_history_with_unmerges(rig: Rig):
     assert snapshot(rig.store.connection) == incremental
 
 
-def test_re_applying_merges_and_unmerges_is_idempotent(rig: Rig):
+def test_re_applying_merges_and_unmerges_is_idempotent(rig: Rig) -> None:
     """The fold contract permits a batch to be re-applied; an unmerge must survive it."""
     _story(rig)
     expected = snapshot(rig.store.connection)
@@ -396,7 +396,7 @@ def _assert_replay_is_idempotent(rig: Rig) -> None:
     assert snapshot(rig.store.connection) == expected
 
 
-def test_re_applying_a_merge_leaves_a_later_alias_of_the_absorbed_entity_alone(rig: Rig):
+def test_re_applying_a_merge_leaves_a_later_alias_of_the_absorbed_entity_alone(rig: Rig) -> None:
     """B into A, then a form recorded on B: re-applying the merge must not move it."""
     kept, e1 = establish(rig.types, "acme", provenance="crm")
     absorbed, e2 = establish(rig.types, "acme-old", provenance="import")
@@ -407,7 +407,7 @@ def test_re_applying_a_merge_leaves_a_later_alias_of_the_absorbed_entity_alone(r
     assert {r.surface_form for r in rig.registry.surface_forms(kept)} == {"acme", "acme-old"}
 
 
-def test_an_unmerge_re_applied_takes_back_only_what_the_merge_moved(rig: Rig):
+def test_an_unmerge_re_applied_takes_back_only_what_the_merge_moved(rig: Rig) -> None:
     """A form B recorded while merged was never moved to A, so A never holds it."""
     kept, absorbed = _pair(rig)
     rig.commit(alias(rig.types, absorbed, "acme-new", "believed"))
@@ -418,7 +418,7 @@ def test_an_unmerge_re_applied_takes_back_only_what_the_merge_moved(rig: Rig):
     assert rig.registry.resolve("acme-new").sole() == absorbed
 
 
-def test_unmerging_one_entity_keeps_a_form_another_merge_also_brought(rig: Rig):
+def test_unmerging_one_entity_keeps_a_form_another_merge_also_brought(rig: Rig) -> None:
     """B and C both bring a form into A; withdrawing B leaves A holding C's claim."""
     kept, e1 = establish(rig.types, "acme", provenance="crm")
     b, e2 = establish(rig.types, "ACME", provenance="import")
@@ -446,7 +446,7 @@ def test_unmerging_one_entity_keeps_a_form_another_merge_also_brought(rig: Rig):
 # -- a merge of an entity already merged -----------------------------------------------
 
 
-def test_a_second_merge_of_an_absorbed_entity_is_a_recorded_no_op(rig: Rig):
+def test_a_second_merge_of_an_absorbed_entity_is_a_recorded_no_op(rig: Rig) -> None:
     """
     Built by hand, past the helper's check: the first merge stands.
 
@@ -476,7 +476,7 @@ def test_a_second_merge_of_an_absorbed_entity_is_a_recorded_no_op(rig: Rig):
     assert after["identity_rekeys"] == before["identity_rekeys"]
 
 
-def test_unmerging_after_an_ignored_second_merge_restores_the_names(rig: Rig):
+def test_unmerging_after_an_ignored_second_merge_restores_the_names(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     other, e = establish(rig.types, "other", provenance="x")
     rig.commit(e, rig.types.pending(Merged(kept=other, absorbed=absorbed)))
@@ -491,7 +491,7 @@ def test_unmerging_after_an_ignored_second_merge_restores_the_names(rig: Rig):
     assert rig.registry.resolve("acme-uk").sole() == absorbed
 
 
-def test_the_same_merge_twice_then_unmerged_restores_the_names(rig: Rig):
+def test_the_same_merge_twice_then_unmerged_restores_the_names(rig: Rig) -> None:
     kept, absorbed = _pair(rig)
     rig.commit(rig.types.pending(Merged(kept=kept, absorbed=absorbed)))
     assert _kinds(rig, absorbed)[-1] == "merge_ignored"
@@ -503,7 +503,7 @@ def test_the_same_merge_twice_then_unmerged_restores_the_names(rig: Rig):
     assert rig.registry.resolve("acme-uk").sole() == absorbed
 
 
-def test_a_merge_after_the_first_is_withdrawn_lands(rig: Rig):
+def test_a_merge_after_the_first_is_withdrawn_lands(rig: Rig) -> None:
     """Ignored is decided at the merge's own position: B into A, out, then into C."""
     kept, absorbed = _pair(rig)
     other, e = establish(rig.types, "other", provenance="x")
@@ -524,7 +524,7 @@ def test_a_merge_after_the_first_is_withdrawn_lands(rig: Rig):
 # -- an unmerge after the survivor was itself merged on --------------------------------
 
 
-def test_an_unmerge_after_the_survivor_was_merged_on_restores_the_names(rig: Rig):
+def test_an_unmerge_after_the_survivor_was_merged_on_restores_the_names(rig: Rig) -> None:
     """
     B into A, then A into Z, then B out of A: B's forms come back off Z.
 
@@ -568,7 +568,7 @@ def test_an_unmerge_after_the_survivor_was_merged_on_restores_the_names(rig: Rig
     assert {r.surface_form for r in rig.registry.surface_forms(b)} == {"b", "bee"}
 
 
-def test_an_unmerge_follows_the_forms_through_more_than_one_later_merge(rig: Rig):
+def test_an_unmerge_follows_the_forms_through_more_than_one_later_merge(rig: Rig) -> None:
     """B into A, A into Z, Z into W: withdrawing B from A takes its forms back off W."""
     w, ew = establish(rig.types, "w", provenance="x")
     z, ez = establish(rig.types, "z", provenance="x")
@@ -593,7 +593,7 @@ def test_an_unmerge_follows_the_forms_through_more_than_one_later_merge(rig: Rig
     assert {r.surface_form for r in rig.registry.surface_forms(b)} == {"b", "bee"}
 
 
-def test_a_form_split_off_after_the_survivor_was_merged_on_stays_where_it_went(rig: Rig):
+def test_a_form_split_off_after_the_survivor_was_merged_on_stays_where_it_went(rig: Rig) -> None:
     """B into A, A into Z, then Z split: the split's judgment stands against the unmerge."""
     z, ez = establish(rig.types, "z", provenance="x")
     a, ea = establish(rig.types, "a", provenance="x")
@@ -617,7 +617,7 @@ def test_a_form_split_off_after_the_survivor_was_merged_on_stays_where_it_went(r
     assert rig.registry.resolve("bee").sole() == carved
 
 
-def test_a_form_the_later_survivor_held_itself_stays_on_it_and_comes_back(rig: Rig):
+def test_a_form_the_later_survivor_held_itself_stays_on_it_and_comes_back(rig: Rig) -> None:
     """Z recorded "bee" too, so A into Z kept Z's row; B still gets its own back."""
     z, ez = establish(rig.types, "z", provenance="x")
     a, ea = establish(rig.types, "a", provenance="x")
@@ -647,7 +647,7 @@ def test_a_form_the_later_survivor_held_itself_stays_on_it_and_comes_back(rig: R
     assert {r.surface_form for r in rig.registry.surface_forms(a)} == {"a"}
 
 
-def test_a_form_another_merge_also_brought_stays_with_the_later_survivor(rig: Rig):
+def test_a_form_another_merge_also_brought_stays_with_the_later_survivor(rig: Rig) -> None:
     """B and C both bring a form into A, A into Z: withdrawing B leaves C's claim on Z."""
     z, ez = establish(rig.types, "z", provenance="x")
     a, ea = establish(rig.types, "a", provenance="x")
@@ -705,7 +705,7 @@ def _forms(rig: Rig, *entity_ids: UUID) -> dict[UUID, set[tuple[str, str, int]]]
     }
 
 
-def test_unmerging_the_survivor_restores_the_claim_still_standing_on_it(rig: Rig):
+def test_unmerging_the_survivor_restores_the_claim_still_standing_on_it(rig: Rig) -> None:
     """
     B and C both bring "ACME" into A, A into Z; B out of A, then A out of Z.
 
@@ -740,7 +740,7 @@ def test_unmerging_the_survivor_restores_the_claim_still_standing_on_it(rig: Rig
 )
 def test_every_order_of_unmerges_gives_back_what_each_entity_brought(
     rig: Rig, order: tuple[str, ...]
-):
+) -> None:
     """Whichever way the three merges are withdrawn, each entity ends with its own forms."""
     z, a, b, c = _two_claims_carried_on(rig)
     brought = _forms(rig, z, a, b, c)
@@ -764,7 +764,7 @@ def test_every_order_of_unmerges_gives_back_what_each_entity_brought(
         assert rig.registry.canonical(entity_id) == entity_id
 
 
-def test_a_later_form_of_the_same_name_on_the_survivor_does_not_hide_the_row(rig: Rig):
+def test_a_later_form_of_the_same_name_on_the_survivor_does_not_hide_the_row(rig: Rig) -> None:
     """
     B into A, A into Z, then A records "bee" itself: B out of A still finds B's row on Z.
 
@@ -817,7 +817,7 @@ def _assert_ignored(
     assert after["identity_rekeys"] == before["identity_rekeys"]
 
 
-def test_a_merge_of_an_entity_never_established_is_a_recorded_no_op(rig: Rig):
+def test_a_merge_of_an_entity_never_established_is_a_recorded_no_op(rig: Rig) -> None:
     """
     Nothing established the absorbed id, so there is nothing for it to yield.
 
@@ -840,7 +840,7 @@ def test_a_merge_of_an_entity_never_established_is_a_recorded_no_op(rig: Rig):
     _assert_replay_is_idempotent(rig)
 
 
-def test_a_merge_into_an_entity_never_established_is_a_recorded_no_op(rig: Rig):
+def test_a_merge_into_an_entity_never_established_is_a_recorded_no_op(rig: Rig) -> None:
     """A survivor nothing established cannot hold what the absorbed entity names."""
     absorbed, e = establish(rig.types, "acme-old", provenance="import")
     ghost = uuid.uuid7()
@@ -855,7 +855,7 @@ def test_a_merge_into_an_entity_never_established_is_a_recorded_no_op(rig: Rig):
     _assert_replay_is_idempotent(rig)
 
 
-def test_an_entity_established_after_a_merge_named_it_is_canonical(rig: Rig):
+def test_an_entity_established_after_a_merge_named_it_is_canonical(rig: Rig) -> None:
     """Ignored is decided at the merge's own position, before the entity existed."""
     kept, e = establish(rig.types, "acme", provenance="crm")
     later = uuid.uuid7()
@@ -881,7 +881,7 @@ def _absorbed_survivor(rig: Rig) -> tuple[UUID, UUID, UUID]:
     return z, a, b
 
 
-def test_merge_with_the_registry_refuses_a_survivor_already_merged(rig: Rig):
+def test_merge_with_the_registry_refuses_a_survivor_already_merged(rig: Rig) -> None:
     """A yields to Z, so B has to be merged into Z, where A's forms now stand."""
     z, a, b = _absorbed_survivor(rig)
 
@@ -889,7 +889,7 @@ def test_merge_with_the_registry_refuses_a_survivor_already_merged(rig: Rig):
         merge(rig.types, kept=a, absorbed=b, identity=rig.registry)
 
 
-def test_merge_with_the_registry_still_names_a_reverse_merge_a_cycle(rig: Rig):
+def test_merge_with_the_registry_still_names_a_reverse_merge_a_cycle(rig: Rig) -> None:
     """The survivor already yields, but to the absorbed entity: the cycle is the news."""
     z, a, _b = _absorbed_survivor(rig)
 
@@ -897,7 +897,7 @@ def test_merge_with_the_registry_still_names_a_reverse_merge_a_cycle(rig: Rig):
         merge(rig.types, kept=a, absorbed=z, identity=rig.registry)
 
 
-def test_a_merge_into_an_absorbed_survivor_is_a_recorded_no_op(rig: Rig):
+def test_a_merge_into_an_absorbed_survivor_is_a_recorded_no_op(rig: Rig) -> None:
     """
     Built by hand, past the helper's check: B stays canonical.
 
@@ -918,7 +918,7 @@ def test_a_merge_into_an_absorbed_survivor_is_a_recorded_no_op(rig: Rig):
     _assert_replay_is_idempotent(rig)
 
 
-def test_a_reverse_merge_that_reaches_the_log_is_ignored_not_a_cycle(rig: Rig):
+def test_a_reverse_merge_that_reaches_the_log_is_ignored_not_a_cycle(rig: Rig) -> None:
     """A into Z, then Z into A: A has yielded, so it cannot take Z, and Z stays canonical."""
     z, a, _b = _absorbed_survivor(rig)
 
@@ -929,7 +929,7 @@ def test_a_reverse_merge_that_reaches_the_log_is_ignored_not_a_cycle(rig: Rig):
     assert rig.registry.canonical(z) == z
 
 
-def test_a_merge_into_a_survivor_given_back_first_lands(rig: Rig):
+def test_a_merge_into_a_survivor_given_back_first_lands(rig: Rig) -> None:
     z, a, b = _absorbed_survivor(rig)
     rig.commit(unmerge(rig.types, rig.registry, kept=z, absorbed=a))
 

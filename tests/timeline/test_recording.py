@@ -76,7 +76,7 @@ def _drawn(tmp_path: Path, types: EventTypeRegistry) -> tuple[list[StoredEvent],
 
 def test_a_pin_corpus_written_to_disk_replays_without_drawing(
     tmp_path: Path, types: EventTypeRegistry
-):
+) -> None:
     """
     Recorded, written to disk, read back, and replayed strictly without drawing.
 
@@ -108,7 +108,7 @@ def test_a_pin_corpus_written_to_disk_replays_without_drawing(
     assert recording.header == {"route": "demo:effect"}
 
 
-def test_events_come_back_exactly_as_stored(tmp_path: Path, types: EventTypeRegistry):
+def test_events_come_back_exactly_as_stored(tmp_path: Path, types: EventTypeRegistry) -> None:
     """Same serialization as the log: every field, every version, unchanged."""
     events, _ = _drawn(tmp_path, types)
     path = tmp_path / "all.jsonl"
@@ -117,7 +117,7 @@ def test_events_come_back_exactly_as_stored(tmp_path: Path, types: EventTypeRegi
     assert list(read_recording(path).events) == events
 
 
-def test_pin_events_drops_what_the_run_did(tmp_path: Path, types: EventTypeRegistry):
+def test_pin_events_drops_what_the_run_did(tmp_path: Path, types: EventTypeRegistry) -> None:
     """The corpus is the draws. What the run *did* cannot replay into a fresh store."""
     events, _ = _drawn(tmp_path, types)
 
@@ -130,7 +130,7 @@ def test_pin_events_drops_what_the_run_did(tmp_path: Path, types: EventTypeRegis
 
 def test_equal_events_write_the_same_bytes_whatever_order_their_keys_arrived_in(
     tmp_path: Path, types: EventTypeRegistry
-):
+) -> None:
     """
     So a re-recording's diff shows what changed in the run, not in how a dict was built.
 
@@ -169,7 +169,7 @@ class RecordedV2(DomainEvent, frozen=True):
     result: JsonValue
 
 
-def test_a_recording_outlives_the_schema_it_was_written_under(tmp_path: Path):
+def test_a_recording_outlives_the_schema_it_was_written_under(tmp_path: Path) -> None:
     """
     The reason the format is the log's own rather than a test-facing one.
 
@@ -231,7 +231,7 @@ def _extract(_: StoredEvent, decoded: DomainEvent) -> tuple[str, JsonValue]:
 
 
 @pytest.mark.parametrize("keep_v1", [True, False], ids=["v1-still-registered", "v2-only"])
-def test_an_old_version_without_upcasts_is_refused_by_name(tmp_path: Path, keep_v1: bool):
+def test_an_old_version_without_upcasts_is_refused_by_name(tmp_path: Path, keep_v1: bool) -> None:
     """
     Forgetting ``upcasts=`` names the fix instead of misreading the recording.
 
@@ -252,7 +252,7 @@ def test_an_old_version_without_upcasts_is_refused_by_name(tmp_path: Path, keep_
         ReplayPins.from_events(read_recording(path).events, now, extract=_extract)
 
 
-def test_a_current_version_needs_no_upcasts(tmp_path: Path):
+def test_a_current_version_needs_no_upcasts(tmp_path: Path) -> None:
     """An event already at the latest registered version replays without ``upcasts=``."""
     path, key = _v1_recording(tmp_path)
     now = EventTypeRegistry()
@@ -265,7 +265,7 @@ def test_a_current_version_needs_no_upcasts(tmp_path: Path):
     )
 
 
-def test_an_old_version_with_upcasts_replays_as_the_latest(tmp_path: Path):
+def test_an_old_version_with_upcasts_replays_as_the_latest(tmp_path: Path) -> None:
     """The same recording, with ``upcasts=`` passed, reaches ``extract`` as version 2."""
     path, key = _v1_recording(tmp_path)
     now = EventTypeRegistry()
@@ -285,7 +285,7 @@ def test_an_old_version_with_upcasts_replays_as_the_latest(tmp_path: Path):
 # -- refusing what is not a recording -------------------------------------------------------
 
 
-def test_a_file_without_the_header_is_refused(tmp_path: Path, types: EventTypeRegistry):
+def test_a_file_without_the_header_is_refused(tmp_path: Path, types: EventTypeRegistry) -> None:
     """
     Events with no header line are not a recording.
 
@@ -301,7 +301,7 @@ def test_a_file_without_the_header_is_refused(tmp_path: Path, types: EventTypeRe
 
 
 @pytest.mark.parametrize("marker", ["2", "true", "1.0"])
-def test_an_unknown_format_version_is_refused(tmp_path: Path, marker: str):
+def test_an_unknown_format_version_is_refused(tmp_path: Path, marker: str) -> None:
     """``true`` and ``1.0`` compare equal to ``1`` in Python, and are not format 1."""
     path = tmp_path / "future.jsonl"
     path.write_text(f'{{"anagrapheus.recording":{marker}}}\n')
@@ -309,6 +309,6 @@ def test_an_unknown_format_version_is_refused(tmp_path: Path, marker: str):
         read_recording(path)
 
 
-def test_a_header_cannot_claim_the_format_marker(tmp_path: Path):
+def test_a_header_cannot_claim_the_format_marker(tmp_path: Path) -> None:
     with pytest.raises(RecordingError, match="format marker"):
         write_recording(tmp_path / "x.jsonl", [], header={"anagrapheus.recording": 9})

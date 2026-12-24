@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from pydantic_ai.models.function import AgentInfo
 
 
-def test_milestone_5_acceptance(tmp_path: Path):
+def test_milestone_5_acceptance(tmp_path: Path) -> None:
     types = EventTypeRegistry()
     register_builtin_events(types)
     store = SQLiteEventStore(tmp_path / "narrator.db")

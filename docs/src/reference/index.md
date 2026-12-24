@@ -11,6 +11,8 @@ Most applications import from a subpackage, for example `from anagrapheus.timeli
 
 The top-level package adds one function of its own, [`anagrapheus.register_builtin_events(registry)`](anagrapheus/index.md#anagrapheus.register_builtin_events). It registers every event type the library emits, across all subpackages, into an [`EventTypeRegistry`][registry]. Call it once when you build your registry. Registering only some subpackages' events leads to an [`UnknownEventType`][unknown-event-type] error later, when a reader reaches an event type that was not registered.
 
+[`anagrapheus.typed`](anagrapheus/typed.md) holds [`CheckedModel`](anagrapheus/typed.md#anagrapheus.typed.CheckedModel), the base of the library's pydantic models, `DomainEvent` included. A type checker treats its constructors as strict, so it rejects `"5"` for an `int` field, while pydantic still coerces it at run time. Your own `DomainEvent` subclasses inherit this.
+
 ## Timeline
 
 **[`anagrapheus.timeline`](anagrapheus/timeline/sqlite.md)**: The append-only event log, its SQLite store, its hash chain and forks, the event-type registry, folds and projections, schema upcasting, the pin ledger, replay and recordings.

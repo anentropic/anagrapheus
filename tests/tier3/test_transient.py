@@ -26,7 +26,7 @@ class Flaky:
             raise ModelHTTPError(self.statuses.pop(0), "test-model")
 
 
-def test_a_transient_error_is_retried_in_a_fresh_directory(tmp_path: Path):
+def test_a_transient_error_is_retried_in_a_fresh_directory(tmp_path: Path) -> None:
     check = Flaky(502, 429)
     pauses: list[float] = []
 
@@ -37,7 +37,7 @@ def test_a_transient_error_is_retried_in_a_fresh_directory(tmp_path: Path):
     assert pauses == [2.0, 4.0]
 
 
-def test_the_last_transient_error_is_raised(tmp_path: Path):
+def test_the_last_transient_error_is_raised(tmp_path: Path) -> None:
     check = Flaky(502, 502, 502)
 
     with pytest.raises(ModelHTTPError):
@@ -45,7 +45,7 @@ def test_the_last_transient_error_is_raised(tmp_path: Path):
     assert len(check.directories) == 3
 
 
-def test_a_client_error_is_not_retried(tmp_path: Path):
+def test_a_client_error_is_not_retried(tmp_path: Path) -> None:
     check = Flaky(401)
 
     with pytest.raises(ModelHTTPError):
@@ -54,7 +54,7 @@ def test_a_client_error_is_not_retried(tmp_path: Path):
 
 
 @pytest.mark.parametrize("attempts", [0, -1])
-def test_no_attempts_is_refused_rather_than_passing(tmp_path: Path, attempts: int):
+def test_no_attempts_is_refused_rather_than_passing(tmp_path: Path, attempts: int) -> None:
     check = Flaky()
 
     with pytest.raises(ValueError, match="at least 1"):

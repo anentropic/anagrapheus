@@ -30,7 +30,7 @@ def _calls(caplog: LogCaptureFixture) -> list[logging.LogRecord]:
     return [r for r in caplog.records if r.name == MODEL_LOGGER]
 
 
-def test_a_call_says_whether_it_reached_the_model(rig: Rig, caplog: LogCaptureFixture):
+def test_a_call_says_whether_it_reached_the_model(rig: Rig, caplog: LogCaptureFixture) -> None:
     """
     The one fact a log line about a pinned call must get right.
 
@@ -51,7 +51,7 @@ def test_a_call_says_whether_it_reached_the_model(rig: Rig, caplog: LogCaptureFi
     assert "reused from pin" in second
 
 
-def test_at_debug_a_call_carries_its_conversation(rig: Rig, caplog: LogCaptureFixture):
+def test_at_debug_a_call_carries_its_conversation(rig: Rig, caplog: LogCaptureFixture) -> None:
     """The UI reads ``detail`` to show what was asked and answered, so it is structured."""
     agent = Agent(model=PinnedModel(Counted(says("Lisbon")).model(), rig.ledger))
 
@@ -66,7 +66,9 @@ def test_at_debug_a_call_carries_its_conversation(rig: Rig, caplog: LogCaptureFi
     assert detail["response"]["parts"] == [{"part_kind": "text", "content": "Lisbon"}]
 
 
-def test_above_debug_the_conversation_is_not_serialized(rig: Rig, caplog: LogCaptureFixture):
+def test_above_debug_the_conversation_is_not_serialized(
+    rig: Rig, caplog: LogCaptureFixture
+) -> None:
     """Serializing every conversation is a cost, paid only when someone will read it."""
     agent = Agent(model=PinnedModel(Counted(says("Lisbon")).model(), rig.ledger))
 
@@ -77,7 +79,7 @@ def test_above_debug_the_conversation_is_not_serialized(rig: Rig, caplog: LogCap
     assert "detail" not in record.__dict__
 
 
-def test_a_failed_call_is_a_warning(rig: Rig, caplog: LogCaptureFixture):
+def test_a_failed_call_is_a_warning(rig: Rig, caplog: LogCaptureFixture) -> None:
     def broken(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         raise RuntimeError("provider fell over")
 
@@ -91,7 +93,7 @@ def test_a_failed_call_is_a_warning(rig: Rig, caplog: LogCaptureFixture):
     assert "provider fell over" in record.getMessage()
 
 
-def test_the_library_is_silent_until_configured():
+def test_the_library_is_silent_until_configured() -> None:
     """A library logs and never configures: without a handler, nothing reaches stderr."""
     handlers = logging.getLogger("anagrapheus").handlers
     assert any(isinstance(h, logging.NullHandler) for h in handlers)
@@ -102,7 +104,7 @@ async def _streamed(agent: Agent[None, str], prompt: str) -> str:
         return await result.get_output()
 
 
-def test_a_streamed_call_is_logged_once_it_has_closed(rig: Rig, caplog: LogCaptureFixture):
+def test_a_streamed_call_is_logged_once_it_has_closed(rig: Rig, caplog: LogCaptureFixture) -> None:
     agent = Agent(model=PinnedModel(CountedStream(["Lis", "bon"]).model(), rig.ledger))
 
     with caplog.at_level(logging.INFO, logger="anagrapheus"):
@@ -113,7 +115,7 @@ def test_a_streamed_call_is_logged_once_it_has_closed(rig: Rig, caplog: LogCaptu
     assert " drawn " in record.getMessage()
 
 
-def test_a_stream_that_fails_to_open_is_logged(rig: Rig, caplog: LogCaptureFixture):
+def test_a_stream_that_fails_to_open_is_logged(rig: Rig, caplog: LogCaptureFixture) -> None:
     """
     Not only the caller's use of an open stream: opening it is a call too.
 
@@ -134,7 +136,7 @@ def test_a_stream_that_fails_to_open_is_logged(rig: Rig, caplog: LogCaptureFixtu
 
 def test_a_miss_raised_while_a_drawn_stream_is_open_is_a_failure(
     rig: Rig, caplog: LogCaptureFixture
-):
+) -> None:
     """The stream was drawn, so a miss raised in its body is a failure."""
     model = PinnedModel(CountedStream(["Lisbon"]).model(), rig.ledger)
     inner = PinMiss(Divergence(missed_key="inner", kind="tool:inner", after_hits=0))
@@ -154,7 +156,7 @@ def test_a_miss_raised_while_a_drawn_stream_is_open_is_a_failure(
     assert "failed after" in record.getMessage()
 
 
-def test_a_strict_miss_is_one_warning_from_the_replay(rig: Rig, caplog: LogCaptureFixture):
+def test_a_strict_miss_is_one_warning_from_the_replay(rig: Rig, caplog: LogCaptureFixture) -> None:
     """The replay warns about the miss; the model call it failed is not a second warning."""
     replay = ReplayPins.from_events([], rig.types, on_miss="strict")
     agent = Agent(model=PinnedModel(Counted(says("Lisbon")).model(), replay))
@@ -169,7 +171,7 @@ def test_a_strict_miss_is_one_warning_from_the_replay(rig: Rig, caplog: LogCaptu
     assert "not called" in record.getMessage()
 
 
-def test_a_record_mode_miss_is_not_a_warning(rig: Rig, caplog: LogCaptureFixture):
+def test_a_record_mode_miss_is_not_a_warning(rig: Rig, caplog: LogCaptureFixture) -> None:
     """In record mode a miss is how a fresh draw is made, so it is logged at INFO."""
     replay = ReplayPins.from_events([], rig.types, on_miss="record", into=rig.ledger)
     agent = Agent(model=PinnedModel(Counted(says("Lisbon")).model(), replay))
@@ -183,7 +185,7 @@ def test_a_record_mode_miss_is_not_a_warning(rig: Rig, caplog: LogCaptureFixture
     assert "replay missed" in miss.getMessage()
 
 
-def test_a_failed_tool_is_a_warning(rig: Rig, caplog: LogCaptureFixture):
+def test_a_failed_tool_is_a_warning(rig: Rig, caplog: LogCaptureFixture) -> None:
     """A tool that raises leaves a record, as any failed call does."""
 
     def fetch(url: str) -> str:
@@ -197,7 +199,9 @@ def test_a_failed_tool_is_a_warning(rig: Rig, caplog: LogCaptureFixture):
     assert "archive unreachable" in record.getMessage()
 
 
-def test_a_tool_a_strict_replay_missed_is_not_a_failure(rig: Rig, caplog: LogCaptureFixture):
+def test_a_tool_a_strict_replay_missed_is_not_a_failure(
+    rig: Rig, caplog: LogCaptureFixture
+) -> None:
     def fetch(url: str) -> str:
         return "page"
 
@@ -211,7 +215,7 @@ def test_a_tool_a_strict_replay_missed_is_not_a_failure(rig: Rig, caplog: LogCap
     assert "not called" in record.getMessage()
 
 
-def test_a_tool_whose_own_body_missed_is_a_failure(rig: Rig, caplog: LogCaptureFixture):
+def test_a_tool_whose_own_body_missed_is_a_failure(rig: Rig, caplog: LogCaptureFixture) -> None:
     """A miss from inside the tool means the tool ran, so it failed."""
 
     def fetch(url: str) -> str:

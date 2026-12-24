@@ -31,13 +31,13 @@ openai = ["pydantic-ai-slim[openai]>=2"]
 [dependency-groups]
 dev = [
     "anagrapheus[anthropic,openai]",
-    "basedpyright>=1.38.0",
+    "hypothesis>=6.130",
     "ipython>=9.10.0",
     "pdbpp>=0.12.0.post1",
-    "pytest>=8.0.0",
     "pytest-cov>=6.0.0",
+    "pytest>=8.0.0",
     "ruff>=0.15.1",
-    "hypothesis>=6.130",
+    "ty>=1.5.0",
 ]
 docs = [
     "mkdocs>=1.6.0",
@@ -48,16 +48,30 @@ docs = [
     "mkdocs-section-index>=0.3.0",
 ]
 
-[tool.pyright]
-# The minimum supported version, not the dev version: an explicit pythonVersion
-# overrides the running interpreter, so setting it to the dev version lets newer
-# stdlib and typing APIs type-check clean on *every* CI leg -- including the
-# minimum-version leg whose job is to catch them -- and fail at runtime instead.
-# Kept in step with requires-python and ruff's target-version below.
-pythonVersion = "3.14"
-typeCheckingMode = "strict"
+[tool.ty.environment]
+# The oldest Python this project supports, so newer APIs don't type-check clean.
+python-version = "3.14"
+
+[tool.ty.src]
 include = ["src", "tests"]
-reportPrivateUsage = false
+
+[tool.ty.terminal]
+# Warnings fail the run too, so there is no quiet list to miss.
+error-on-warning = true
+
+# ty's default rules, plus these. All but unused-ignore-comment are off by default.
+[tool.ty.rules]
+missing-override-decorator = "error"
+missing-type-argument = "error"
+non-exhaustive-match = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+redundant-condition-strict = "error"
+dynamic-function-decorator-return = "error"
+unsound-yield = "error"
+unsupported-dynamic-base = "error"
+unused-ignore-comment = "error"
 
 [tool.ruff]
 target-version = "py314"
@@ -69,12 +83,14 @@ src = ["src"]
 # stay runtime even when they look annotation-only.
 runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
+    "anagrapheus.typed.CheckedModel",
     "anagrapheus.timeline.envelope.DomainEvent",
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "TCH", "D"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "TCH", "D", "ANN"]
 ignore = [
+    "ANN401",  # allow an explicit Any
     "D1",    # don't require docstrings everywhere
     "D202",  # allow blank line after docstring (common in tests)
     "D203",  # conflicts with D211 (no blank line before class docstring)

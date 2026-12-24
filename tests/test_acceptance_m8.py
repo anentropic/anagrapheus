@@ -51,7 +51,7 @@ if TYPE_CHECKING:
     from examples.negotiation.table import Table
 
 
-def test_milestone_8_acceptance(tmp_path: Path):
+def test_milestone_8_acceptance(tmp_path: Path) -> None:
     calls: list[str] = []
     run = negotiate(tmp_path / "summit.db", models=scripted(calls.append))
     table = run.table
@@ -169,7 +169,7 @@ def _gap_at(table: Table, party: str, as_of: UUID) -> list[str]:
     return sorted(b for b in wanted.keys() & said.keys() if wanted[b] != said[b])
 
 
-def test_the_demo_is_what_is_tested(tmp_path: Path):
+def test_the_demo_is_what_is_tested(tmp_path: Path) -> None:
     """
     ``python -m examples.negotiation`` prints these steps, then what the replay cost.
 

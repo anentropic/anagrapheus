@@ -44,7 +44,7 @@ def _section(section_id: str, from_seq: int, to_seq: int, supersedes: str | None
     )
 
 
-def test_it_appends_the_next_generation_superseding_the_current(rig: Rig):
+def test_it_appends_the_next_generation_superseding_the_current(rig: Rig) -> None:
     """Each call reads the range again, draws once, and extends the chain by one."""
     original = _consolidated(rig)
 
@@ -59,7 +59,7 @@ def test_it_appends_the_next_generation_superseding_the_current(rig: Rig):
     assert [s.anchor.section_id for s in rig.chronicle.export()] == ["1-2", "1-2#2", "1-2#3"]
 
 
-def test_it_refuses_a_superseded_section_before_drawing(rig: Rig):
+def test_it_refuses_a_superseded_section_before_drawing(rig: Rig) -> None:
     """Superseding an old generation would fork the range, so it is refused up front."""
     original = _consolidated(rig)
     reconsolidate(rig.chronicle, rig.reader, original.section_id, rig.summarizer)
@@ -71,13 +71,13 @@ def test_it_refuses_a_superseded_section_before_drawing(rig: Rig):
     assert [a.section_id for a in rig.anchors.all()] == ["1-2#2"]
 
 
-def test_it_refuses_an_unknown_section(rig: Rig):
+def test_it_refuses_an_unknown_section(rig: Rig) -> None:
     _consolidated(rig)
     with pytest.raises(UnknownSection):
         reconsolidate(rig.chronicle, rig.reader, "9-9", rig.summarizer)
 
 
-def test_a_colliding_id_raises_rather_than_dropping_the_draw(rig: Rig):
+def test_a_colliding_id_raises_rather_than_dropping_the_draw(rig: Rig) -> None:
     """
     The next generation's id is taken, here by a hand-written section named oddly.
 
@@ -92,7 +92,7 @@ def test_a_colliding_id_raises_rather_than_dropping_the_draw(rig: Rig):
     assert [a.section_id for a in rig.anchors.all()] == ["1-2#3"]
 
 
-def test_it_warns_that_replays_will_diverge(rig: Rig, caplog: pytest.LogCaptureFixture):
+def test_it_warns_that_replays_will_diverge(rig: Rig, caplog: pytest.LogCaptureFixture) -> None:
     original = _consolidated(rig)
 
     with caplog.at_level(logging.WARNING, logger="anagrapheus.chronicle"):
@@ -104,7 +104,7 @@ def test_it_warns_that_replays_will_diverge(rig: Rig, caplog: pytest.LogCaptureF
     assert "diverge on replay" in record.getMessage()
 
 
-def test_an_async_summarizer_is_awaited(rig: Rig):
+def test_an_async_summarizer_is_awaited(rig: Rig) -> None:
     original = _consolidated(rig)
     seen: list[tuple[int, int]] = []
 
@@ -123,7 +123,7 @@ def test_an_async_summarizer_is_awaited(rig: Rig):
     assert written.pins == ("p1:k",)
 
 
-def test_the_async_variant_takes_a_sync_summarizer_too(rig: Rig):
+def test_the_async_variant_takes_a_sync_summarizer_too(rig: Rig) -> None:
     original = _consolidated(rig)
     written = asyncio.run(
         reconsolidate_async(rig.chronicle, rig.reader, original.section_id, rig.summarizer)
@@ -131,20 +131,19 @@ def test_the_async_variant_takes_a_sync_summarizer_too(rig: Rig):
     assert written.prose.startswith("[g2]")
 
 
-def test_the_sync_variant_refuses_an_async_summarizer_without_writing(rig: Rig):
+def test_the_sync_variant_refuses_an_async_summarizer_without_writing(rig: Rig) -> None:
     original = _consolidated(rig)
 
     async def summarize(events: Sequence[StoredEvent]) -> Consolidation:
         raise AssertionError("never awaited")
 
-    # The type checker already rejects this; the runtime check is for untyped callers.
     with pytest.raises(TypeError, match="reconsolidate_async"):
-        reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # pyright: ignore[reportArgumentType]
+        reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # ty: ignore[invalid-argument-type] -- the runtime check is for untyped callers
 
     assert [a.section_id for a in rig.anchors.all()] == [original.section_id]
 
 
-def test_the_sync_variant_cancels_a_task_it_cannot_await(rig: Rig):
+def test_the_sync_variant_cancels_a_task_it_cannot_await(rig: Rig) -> None:
     """A plain function returning a task is refused, and the task does not go on drawing."""
     original = _consolidated(rig)
     drawn: list[int] = []
@@ -161,7 +160,7 @@ def test_the_sync_variant_cancels_a_task_it_cannot_await(rig: Rig):
 
     async def main() -> None:
         with pytest.raises(TypeError, match="reconsolidate_async"):
-            reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # pyright: ignore[reportArgumentType]
+            reconsolidate(rig.chronicle, rig.reader, original.section_id, summarize)  # ty: ignore[invalid-argument-type] -- the runtime check is for untyped callers
         await asyncio.sleep(0)
 
     asyncio.run(main())
@@ -175,7 +174,7 @@ def test_the_sync_variant_cancels_a_task_it_cannot_await(rig: Rig):
 
 
 @pytest.mark.parametrize("strict", [False, True], ids=["append", "append_new"])
-def test_the_store_refuses_to_supersede_a_superseded_section(rig: Rig, strict: bool):
+def test_the_store_refuses_to_supersede_a_superseded_section(rig: Rig, strict: bool) -> None:
     """The hand-rolled fork: two sections both naming ``1-2``, both current."""
     original = _consolidated(rig)
     rig.chronicle.append(_section("1-2#2", 1, 2, supersedes=original.section_id))
@@ -188,7 +187,7 @@ def test_the_store_refuses_to_supersede_a_superseded_section(rig: Rig, strict: b
 
 
 @pytest.mark.parametrize("strict", [False, True], ids=["append", "append_new"])
-def test_the_store_refuses_an_overlap_it_does_not_supersede(rig: Rig, strict: bool):
+def test_the_store_refuses_an_overlap_it_does_not_supersede(rig: Rig, strict: bool) -> None:
     _consolidated(rig)
     write = rig.chronicle.append_new if strict else rig.chronicle.append
 
@@ -204,7 +203,7 @@ def test_the_store_refuses_an_overlap_it_does_not_supersede(rig: Rig, strict: bo
 )
 def test_the_store_refuses_a_successor_over_a_different_range(
     rig: Rig, strict: bool, from_seq: int, to_seq: int
-):
+) -> None:
     """
     A successor that changes the range would strand the old one's coverage.
 
@@ -222,7 +221,7 @@ def test_the_store_refuses_a_successor_over_a_different_range(
 
 
 @pytest.mark.parametrize("strict", [False, True], ids=["append", "append_new"])
-def test_the_store_accepts_a_successor_over_the_same_range(rig: Rig, strict: bool):
+def test_the_store_accepts_a_successor_over_the_same_range(rig: Rig, strict: bool) -> None:
     original = _consolidated(rig)
     write = rig.chronicle.append_new if strict else rig.chronicle.append
 
@@ -232,7 +231,7 @@ def test_the_store_accepts_a_successor_over_the_same_range(rig: Rig, strict: boo
     assert rig.prose.covering(1) == rig.prose.covering(2) == rig.prose.section("1-2#2")
 
 
-def test_a_load_with_a_successor_over_a_different_range_lands_nothing(rig: Rig):
+def test_a_load_with_a_successor_over_a_different_range_lands_nothing(rig: Rig) -> None:
     original = _consolidated(rig)
     incoming = [_section("3-3", 3, 3, None), _section("2-2", 2, 2, original.section_id)]
 
@@ -242,12 +241,12 @@ def test_a_load_with_a_successor_over_a_different_range_lands_nothing(rig: Rig):
     assert [s.anchor.section_id for s in rig.chronicle.export()] == ["1-2"]
 
 
-def test_the_store_refuses_to_supersede_a_missing_section(rig: Rig):
+def test_the_store_refuses_to_supersede_a_missing_section(rig: Rig) -> None:
     with pytest.raises(UnknownSection):
         rig.chronicle.append(_section("1-2#2", 1, 2, supersedes="1-2"))
 
 
-def test_the_strict_path_raises_on_a_collision_and_the_fold_path_keeps_the_row(rig: Rig):
+def test_the_strict_path_raises_on_a_collision_and_the_fold_path_keeps_the_row(rig: Rig) -> None:
     original = _consolidated(rig)
     stored = rig.prose.section(original.section_id)
     assert stored is not None
@@ -259,7 +258,7 @@ def test_the_strict_path_raises_on_a_collision_and_the_fold_path_keeps_the_row(r
     assert rig.prose.section(original.section_id) == stored
 
 
-def test_fold_replay_stays_idempotent_after_a_reconsolidation(rig: Rig):
+def test_fold_replay_stays_idempotent_after_a_reconsolidation(rig: Rig) -> None:
     """
     The fold re-appending its own section is not a fork, even once it is superseded.
 
@@ -279,7 +278,7 @@ def test_fold_replay_stays_idempotent_after_a_reconsolidation(rig: Rig):
     assert len(rig.chronicle.export()) == 2
 
 
-def test_load_lands_a_chain_in_any_order(rig: Rig):
+def test_load_lands_a_chain_in_any_order(rig: Rig) -> None:
     """Ids sort as text, so an export can list a later generation before its parent."""
     original = _consolidated(rig)
     second = reconsolidate(rig.chronicle, rig.reader, original.section_id, rig.summarizer)
@@ -292,7 +291,7 @@ def test_load_lands_a_chain_in_any_order(rig: Rig):
     assert [a.section_id for a in rig.anchors.all()] == ["1-2#3"]
 
 
-def test_a_load_that_would_fork_lands_nothing(rig: Rig):
+def test_a_load_that_would_fork_lands_nothing(rig: Rig) -> None:
     _consolidated(rig)
     incoming = [_section("3-3", 3, 3, None), _section("1-5", 1, 5, None)]
 
@@ -307,7 +306,7 @@ def test_a_load_that_would_fork_lands_nothing(rig: Rig):
     [(), ("",), ("p1:two\nlines:abc",), ("p1:a:1", "", "p1:b:2")],
     ids=["none", "one-blank", "newline-in-kind", "blank-between"],
 )
-def test_the_store_keeps_a_sections_pins_exactly(rig: Rig, pins: tuple[str, ...]):
+def test_the_store_keeps_a_sections_pins_exactly(rig: Rig, pins: tuple[str, ...]) -> None:
     """A pin key's kind is caller text, so no separator character is safe to join on."""
     rig.chronicle.append(Section(Anchor("1-2", 1, 2, 2, None), "by hand", pins))
 
@@ -316,7 +315,7 @@ def test_the_store_keeps_a_sections_pins_exactly(rig: Rig, pins: tuple[str, ...]
     assert stored.pins == pins
 
 
-def test_upgrading_keeps_the_pins_a_v1_row_held(tmp_path: Path):
+def test_upgrading_keeps_the_pins_a_v1_row_held(tmp_path: Path) -> None:
     """Rows written newline-joined, before pins were JSON, read back as the same keys."""
     conn = sqlite3.connect(tmp_path / "v1.db", autocommit=True)
     migrate(conn, COMPONENT, MIGRATIONS[:1])

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from .conftest import Rig
 
 
-def test_established_entity_resolves_from_its_first_form(rig: Rig):
+def test_established_entity_resolves_from_its_first_form(rig: Rig) -> None:
     entity_id, event = establish(rig.types, "alice@corp", provenance="signup")
     rig.commit(event)
 
@@ -37,7 +37,7 @@ def test_established_entity_resolves_from_its_first_form(rig: Rig):
     assert resolution.candidates[0].stance == UNGRADED
 
 
-def test_resolution_matches_exactly_never_fuzzily(rig: Rig):
+def test_resolution_matches_exactly_never_fuzzily(rig: Rig) -> None:
     _, event = establish(rig.types, "Alice Smith", provenance="signup")
     rig.commit(event)
 
@@ -45,14 +45,14 @@ def test_resolution_matches_exactly_never_fuzzily(rig: Rig):
     assert rig.registry.resolve("A. Smith").candidates == ()
 
 
-def test_resolution_unifies_nfc_spellings(rig: Rig):
+def test_resolution_unifies_nfc_spellings(rig: Rig) -> None:
     entity_id, event = establish(rig.types, "Amélie", provenance="signup")
     rig.commit(event)
 
     assert rig.registry.resolve("Amélie").sole() == entity_id
 
 
-def test_two_entities_on_one_form_stay_ambiguous(rig: Rig):
+def test_two_entities_on_one_form_stay_ambiguous(rig: Rig) -> None:
     """The layer records the collision; it does not pick a winner."""
     first, e1 = establish(rig.types, "J. Smith", provenance="import")
     second, e2 = establish(rig.types, "other", provenance="import")
@@ -64,7 +64,7 @@ def test_two_entities_on_one_form_stay_ambiguous(rig: Rig):
         resolution.sole()
 
 
-def test_candidates_are_ordered_strongest_stance_first(rig: Rig):
+def test_candidates_are_ordered_strongest_stance_first(rig: Rig) -> None:
     weak, e1 = establish(rig.types, "weak-anchor", provenance="import")
     strong, e2 = establish(rig.types, "strong-anchor", provenance="import")
     rig.commit(
@@ -78,7 +78,7 @@ def test_candidates_are_ordered_strongest_stance_first(rig: Rig):
     assert [c.entity_id for c in candidates] == [strong, weak]
 
 
-def test_merge_collapses_candidates_to_the_kept_entity(rig: Rig):
+def test_merge_collapses_candidates_to_the_kept_entity(rig: Rig) -> None:
     kept, e1 = establish(rig.types, "alice@corp", provenance="signup")
     absorbed, e2 = establish(rig.types, "Alice Smith", provenance="import")
     rig.commit(e1, e2, alias(rig.types, absorbed, "alice@corp", "suspected"))
@@ -91,7 +91,7 @@ def test_merge_collapses_candidates_to_the_kept_entity(rig: Rig):
     assert rig.registry.canonical(absorbed) == kept
 
 
-def test_canonical_follows_a_chain(rig: Rig):
+def test_canonical_follows_a_chain(rig: Rig) -> None:
     a, ea = establish(rig.types, "a", provenance="x")
     b, eb = establish(rig.types, "b", provenance="x")
     c, ec = establish(rig.types, "c", provenance="x")
@@ -107,12 +107,12 @@ def test_canonical_follows_a_chain(rig: Rig):
     assert rig.registry.canonical(c) == c
 
 
-def test_canonical_of_an_unknown_entity_is_itself(rig: Rig):
+def test_canonical_of_an_unknown_entity_is_itself(rig: Rig) -> None:
     stranger = uuid.uuid7()
     assert rig.registry.canonical(stranger) == stranger
 
 
-def test_a_merge_cycle_raises_rather_than_hanging(rig: Rig):
+def test_a_merge_cycle_raises_rather_than_hanging(rig: Rig) -> None:
     """
     The fold ignores a reverse merge, so only a projection folded before it did holds a cycle.
 
@@ -129,7 +129,7 @@ def test_a_merge_cycle_raises_rather_than_hanging(rig: Rig):
         rig.registry.canonical(a)
 
 
-def test_history_records_every_decision_in_order(rig: Rig):
+def test_history_records_every_decision_in_order(rig: Rig) -> None:
     entity_id, event = establish(rig.types, "alice@corp", provenance="signup")
     rig.commit(event, alias(rig.types, entity_id, "Alice", "believed"))
 
@@ -142,7 +142,7 @@ def test_history_records_every_decision_in_order(rig: Rig):
     ]
 
 
-def test_history_says_what_a_merge_moved(rig: Rig):
+def test_history_says_what_a_merge_moved(rig: Rig) -> None:
     """Each side of a merge reads back as its own typed record."""
     kept, e1 = establish(rig.types, "acme", provenance="crm")
     absorbed, e2 = establish(rig.types, "acme-old", provenance="import")
@@ -161,12 +161,12 @@ def test_history_says_what_a_merge_moved(rig: Rig):
     assert on_kept.detail == MergedDetail(kept=kept, absorbed=absorbed)
 
 
-def test_history_of_an_unknown_entity_raises(rig: Rig):
+def test_history_of_an_unknown_entity_raises(rig: Rig) -> None:
     with pytest.raises(UnknownEntity):
         rig.registry.history(uuid.uuid7())
 
 
-def test_merge_emits_one_rekey_naming_its_target(rig: Rig):
+def test_merge_emits_one_rekey_naming_its_target(rig: Rig) -> None:
     kept, e1 = establish(rig.types, "kept", provenance="x")
     absorbed, e2 = establish(rig.types, "absorbed", provenance="x")
     before = rig.commit(e1, e2)
@@ -179,7 +179,7 @@ def test_merge_emits_one_rekey_naming_its_target(rig: Rig):
     assert (rekeys[0].from_entity, rekeys[0].to_entity) == (absorbed, kept)
 
 
-def test_split_emits_one_rekey_per_product(rig: Rig):
+def test_split_emits_one_rekey_per_product(rig: Rig) -> None:
     """Several rows from one entity is how the layer states an ambiguous target."""
     original, event = establish(rig.types, "acme", provenance="import")
     before = rig.commit(event, alias(rig.types, original, "acme-uk", "believed"))
@@ -195,7 +195,7 @@ def test_split_emits_one_rekey_per_product(rig: Rig):
     assert {r.to_entity for r in rekeys} == {left, right}
 
 
-def test_split_moves_the_named_forms_and_leaves_the_rest(rig: Rig):
+def test_split_moves_the_named_forms_and_leaves_the_rest(rig: Rig) -> None:
     original, event = establish(rig.types, "acme", provenance="import")
     rig.commit(event, alias(rig.types, original, "acme-uk", "believed"))
 
@@ -206,7 +206,7 @@ def test_split_moves_the_named_forms_and_leaves_the_rest(rig: Rig):
     assert rig.registry.resolve("acme").sole() == original
 
 
-def test_split_carries_the_stance_of_the_form_it_moves(rig: Rig):
+def test_split_carries_the_stance_of_the_form_it_moves(rig: Rig) -> None:
     original, event = establish(rig.types, "acme", provenance="import")
     rig.commit(event, alias(rig.types, original, "acme-uk", "doubted"))
 
@@ -216,7 +216,7 @@ def test_split_carries_the_stance_of_the_form_it_moves(rig: Rig):
     assert rig.registry.resolve("acme-uk").candidates[0].stance == "doubted"
 
 
-def test_split_leaves_the_original_canonical(rig: Rig):
+def test_split_leaves_the_original_canonical(rig: Rig) -> None:
     """A split is not a merge: nothing yields to anything."""
     original, event = establish(rig.types, "acme", provenance="import")
     rig.commit(event)
@@ -227,7 +227,7 @@ def test_split_leaves_the_original_canonical(rig: Rig):
     assert rig.registry.canonical(carved) == carved
 
 
-def test_rekeys_since_is_position_bounded(rig: Rig):
+def test_rekeys_since_is_position_bounded(rig: Rig) -> None:
     kept, e1 = establish(rig.types, "kept", provenance="x")
     absorbed, e2 = establish(rig.types, "absorbed", provenance="x")
     rig.commit(e1, e2)
@@ -236,7 +236,7 @@ def test_rekeys_since_is_position_bounded(rig: Rig):
     assert rig.registry.rekeys_since(at) == []
 
 
-def test_re_aliasing_replaces_the_stance(rig: Rig):
+def test_re_aliasing_replaces_the_stance(rig: Rig) -> None:
     entity_id, event = establish(rig.types, "anchor", provenance="x")
     rig.commit(event, alias(rig.types, entity_id, "maybe", "doubted"))
     rig.commit(alias(rig.types, entity_id, "maybe", "certain"))
@@ -245,7 +245,7 @@ def test_re_aliasing_replaces_the_stance(rig: Rig):
     assert len(rig.registry.surface_forms(entity_id)) == 2
 
 
-def test_re_applying_a_split_keeps_the_stance_it_moved(rig: Rig):
+def test_re_applying_a_split_keeps_the_stance_it_moved(rig: Rig) -> None:
     """The fold claims idempotency; a re-applied split must not downgrade a stance."""
     original, event = establish(rig.types, "acme", provenance="import")
     rig.commit(event, alias(rig.types, original, "acme-uk", "certain"))
@@ -258,7 +258,7 @@ def test_re_applying_a_split_keeps_the_stance_it_moved(rig: Rig):
     assert rig.registry.resolve("acme-uk").candidates[0].stance == "certain"
 
 
-def test_re_applying_a_split_leaves_a_later_alias_of_the_original_alone(rig: Rig):
+def test_re_applying_a_split_leaves_a_later_alias_of_the_original_alone(rig: Rig) -> None:
     """The original records the form again after the split; a replay must not take it."""
     original, event = establish(rig.types, "acme", provenance="import")
     rig.commit(event, alias(rig.types, original, "acme-uk", "doubted"))
@@ -275,7 +275,7 @@ def test_re_applying_a_split_leaves_a_later_alias_of_the_original_alone(rig: Rig
     }
 
 
-def test_a_split_may_not_give_one_form_to_two_entities(rig: Rig):
+def test_a_split_may_not_give_one_form_to_two_entities(rig: Rig) -> None:
     """Contradictory input: a split disambiguates, so one form cannot go to both."""
     original, event = establish(rig.types, "acme", provenance="import")
     rig.commit(event, alias(rig.types, original, "acme-uk", "believed"))
@@ -284,7 +284,7 @@ def test_a_split_may_not_give_one_form_to_two_entities(rig: Rig):
         split(rig.types, original, [(uuid.uuid7(), ["acme-uk"]), (uuid.uuid7(), ["acme-uk"])])
 
 
-def test_a_split_after_a_merge_moves_the_absorbed_entitys_form(rig: Rig):
+def test_a_split_after_a_merge_moves_the_absorbed_entitys_form(rig: Rig) -> None:
     """
     A split must reach forms the survivor gained by merging.
 
@@ -304,7 +304,7 @@ def test_a_split_after_a_merge_moves_the_absorbed_entitys_form(rig: Rig):
     assert rig.registry.resolve("acme-uk").sole() == carved
 
 
-def test_a_merge_gathers_the_absorbed_entitys_surface_forms(rig: Rig):
+def test_a_merge_gathers_the_absorbed_entitys_surface_forms(rig: Rig) -> None:
     """After a merge the absorbed id names nothing; its forms belong to the survivor."""
     kept, e1 = establish(rig.types, "acme", provenance="crm")
     absorbed, e2 = establish(rig.types, "acme-old", provenance="import")

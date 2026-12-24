@@ -14,25 +14,25 @@ from anagrapheus.identity import (
 )
 
 
-def test_normalization_is_nfc_only():
+def test_normalization_is_nfc_only() -> None:
     """Composed and decomposed spellings unify; case and spacing are left alone."""
     assert normalize_surface_form("Amélie") == normalize_surface_form("Amélie")
     assert normalize_surface_form("Alice") != normalize_surface_form("alice")
     assert normalize_surface_form(" Alice ") != normalize_surface_form("Alice")
 
 
-def test_merge_rejects_self_merge():
+def test_merge_rejects_self_merge() -> None:
     entity_id = uuid.uuid7()
     with pytest.raises(ValueError, match="merged into itself"):
         Merged(kept=entity_id, absorbed=entity_id)
 
 
-def test_split_requires_a_new_entity():
+def test_split_requires_a_new_entity() -> None:
     with pytest.raises(ValueError, match="at least one new entity"):
         Split(original=uuid.uuid7(), into=[])
 
 
-def test_split_rejects_the_original_as_a_product():
+def test_split_rejects_the_original_as_a_product() -> None:
     original = uuid.uuid7()
     with pytest.raises(ValueError, match="differ from the original"):
         Split(
@@ -41,7 +41,7 @@ def test_split_rejects_the_original_as_a_product():
         )
 
 
-def test_split_rejects_duplicate_products():
+def test_split_rejects_duplicate_products() -> None:
     duplicate = uuid.uuid7()
     with pytest.raises(ValueError, match="must be distinct"):
         Split(
@@ -53,7 +53,7 @@ def test_split_rejects_duplicate_products():
         )
 
 
-def test_payloads_are_frozen():
+def test_payloads_are_frozen() -> None:
     event = Merged(kept=uuid.uuid7(), absorbed=uuid.uuid7())
     with pytest.raises(ValueError, match="frozen"):
-        event.kept = uuid.uuid7()  # type: ignore[misc]
+        event.kept = uuid.uuid7()  # ty: ignore[invalid-assignment] -- the write is the test

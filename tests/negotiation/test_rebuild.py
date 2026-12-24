@@ -64,7 +64,7 @@ def _everything(core: MemoryCore, scopes: list[str]) -> Snapshot:
     return rows, impact
 
 
-def test_a_played_negotiation_rebuilds_to_the_same_beliefs(tmp_path: Path):
+def test_a_played_negotiation_rebuilds_to_the_same_beliefs(tmp_path: Path) -> None:
     table = _replayed(tmp_path / "rebuild.db")
     try:
         before = _everything(table.core, table.scopes())
@@ -78,7 +78,7 @@ def test_a_played_negotiation_rebuilds_to_the_same_beliefs(tmp_path: Path):
         table.close()
 
 
-def test_a_reopened_table_holds_what_it_held(tmp_path: Path):
+def test_a_reopened_table_holds_what_it_held(tmp_path: Path) -> None:
     """The beliefs are in memory and the position is in the file; opening reconciles them."""
     path = tmp_path / "reopen.db"
     table = _replayed(path)
@@ -95,7 +95,7 @@ def test_a_reopened_table_holds_what_it_held(tmp_path: Path):
         reopened.close()
 
 
-def test_a_reopened_table_folds_its_beliefs_back(tmp_path: Path):
+def test_a_reopened_table_folds_its_beliefs_back(tmp_path: Path) -> None:
     """No rebuild on open: the fold is not durable, so a fresh process starts it at zero."""
     path = tmp_path / "reopen.db"
     table = _replayed(path)

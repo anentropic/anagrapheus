@@ -14,33 +14,33 @@ def _envelope(**overrides: object) -> Envelope:
     return Envelope.model_validate(defaults)
 
 
-def test_event_id_is_uuid7():
+def test_event_id_is_uuid7() -> None:
     assert _envelope().event_id.version == 7
 
 
-def test_created_at_is_aware_utc():
+def test_created_at_is_aware_utc() -> None:
     created = _envelope().created_at
     assert created.tzinfo is not None
     assert created.utcoffset() == datetime.now(tz=UTC).utcoffset()
 
 
-def test_schema_version_must_be_positive():
+def test_schema_version_must_be_positive() -> None:
     with pytest.raises(ValidationError):
         _envelope(schema_version=0)
 
 
-def test_envelope_is_frozen():
+def test_envelope_is_frozen() -> None:
     with pytest.raises(ValidationError):
-        _envelope().type = "Y"  # type: ignore[misc]
+        _envelope().type = "Y"  # ty: ignore[invalid-assignment] -- the write is the test
 
 
-def test_stored_event_requires_positive_seq():
+def test_stored_event_requires_positive_seq() -> None:
     envelope = _envelope()
     with pytest.raises(ValidationError):
         StoredEvent(seq=0, envelope=envelope, payload={})
     assert StoredEvent(seq=1, envelope=envelope, payload={}).seq == 1
 
 
-def test_pending_event_round_trips_payload():
+def test_pending_event_round_trips_payload() -> None:
     pending = PendingEvent(envelope=_envelope(), payload={"n": 3})
     assert pending.payload == {"n": 3}

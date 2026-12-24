@@ -13,7 +13,9 @@ from __future__ import annotations
 from typing import ClassVar, Literal, NamedTuple
 from uuid import UUID  # noqa: TC003 -- pydantic resolves the field types at runtime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
+
+from anagrapheus.typed import CheckedModel
 
 __all__ = [
     "AbsorbedDetail",
@@ -44,7 +46,7 @@ type DecisionKind = Literal[
 """The kinds of line an entity's audit trail holds."""
 
 
-class _Detail(BaseModel):
+class _Detail(CheckedModel):
     """The shared shape: frozen, and strict about the fields a kind carries."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")

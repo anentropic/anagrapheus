@@ -31,7 +31,7 @@ async def _streamed(agent: Agent[None, str], prompt: str) -> str:
         return await result.get_output()
 
 
-def test_a_streamed_call_opens_the_stream_once(rig: Rig):
+def test_a_streamed_call_opens_the_stream_once(rig: Rig) -> None:
     """The whole point, stated as a count of connections rather than of answers."""
     counted = CountedStream(["Lisbon ", "is the ", "capital."])
     agent = Agent(model=PinnedModel(counted.model(), rig.ledger))
@@ -43,7 +43,7 @@ def test_a_streamed_call_opens_the_stream_once(rig: Rig):
     assert counted.opens == 1
 
 
-def test_strict_replay_never_opens_the_stream(rig: Rig):
+def test_strict_replay_never_opens_the_stream(rig: Rig) -> None:
     """
     Strict replay reaches no model, even on a path that would otherwise connect first.
 
@@ -65,7 +65,7 @@ def test_strict_replay_never_opens_the_stream(rig: Rig):
     assert replay.divergence is None
 
 
-def test_a_changed_prompt_diverges_rather_than_pretending(rig: Rig):
+def test_a_changed_prompt_diverges_rather_than_pretending(rig: Rig) -> None:
     """A streamed replay announces a miss exactly as the plain path does."""
     counted = CountedStream(["Lisbon"])
     live = Agent(model=PinnedModel(counted.model(), rig.ledger))
@@ -81,7 +81,7 @@ def test_a_changed_prompt_diverges_rather_than_pretending(rig: Rig):
     assert replay.divergence.kind == PIN_KIND
 
 
-def test_a_stream_recorded_in_record_mode_replays_strictly(rig: Rig):
+def test_a_stream_recorded_in_record_mode_replays_strictly(rig: Rig) -> None:
     """
     Record mode's streamed path, carried through to the log and back.
 
@@ -108,7 +108,7 @@ def test_a_stream_recorded_in_record_mode_replays_strictly(rig: Rig):
     assert replay.divergence is None
 
 
-def test_a_streamed_pin_replays_through_the_plain_path(rig: Rig):
+def test_a_streamed_pin_replays_through_the_plain_path(rig: Rig) -> None:
     """
     Cross-transport: streaming is *how you receive*, not what you ask.
 
@@ -128,7 +128,7 @@ def test_a_streamed_pin_replays_through_the_plain_path(rig: Rig):
     assert counted.opens == 1
 
 
-def test_a_plain_pin_replays_as_a_stream(rig: Rig):
+def test_a_plain_pin_replays_as_a_stream(rig: Rig) -> None:
     """
     Cross-transport, the other direction, and the one a corpus depends on.
 
@@ -148,7 +148,7 @@ def test_a_plain_pin_replays_as_a_stream(rig: Rig):
     assert counted.count == drawn == 1
 
 
-def test_an_abandoned_stream_still_pins_what_arrived(rig: Rig):
+def test_an_abandoned_stream_still_pins_what_arrived(rig: Rig) -> None:
     """
     A consumer that breaks out early leaves a partial, and the partial is the pin.
 
@@ -176,7 +176,7 @@ def test_an_abandoned_stream_still_pins_what_arrived(rig: Rig):
     assert result["state"] != "complete", "a partial must not be pinned as finished"
 
 
-def test_a_stream_that_fails_mid_way_still_pins_what_arrived(rig: Rig):
+def test_a_stream_that_fails_mid_way_still_pins_what_arrived(rig: Rig) -> None:
     """
     The exception path, which is the one the ``finally`` exists for.
 
@@ -207,7 +207,7 @@ def test_a_stream_that_fails_mid_way_still_pins_what_arrived(rig: Rig):
 
 
 @pytest.mark.parametrize("state", ["complete", "incomplete", "suspended", "interrupted"])
-def test_the_replayed_stream_reproduces_the_state_it_ended_in(state: ModelResponseState):
+def test_the_replayed_stream_reproduces_the_state_it_ended_in(state: ModelResponseState) -> None:
     """
     All four states survive the round trip, including the three that mean "not finished".
 
@@ -231,7 +231,7 @@ def test_the_replayed_stream_reproduces_the_state_it_ended_in(state: ModelRespon
     assert rebuilt.parts == pinned.parts
 
 
-def test_the_replayed_events_reassemble_into_the_pin(rig: Rig):
+def test_the_replayed_events_reassemble_into_the_pin(rig: Rig) -> None:
     """
     The synthetic stream is not lossy: what the consumer sees adds back up to the pin.
 
@@ -260,7 +260,7 @@ def test_the_replayed_events_reassemble_into_the_pin(rig: Rig):
     )
 
 
-def test_concurrent_streams_on_one_key_open_one_stream(rig: Rig):
+def test_concurrent_streams_on_one_key_open_one_stream(rig: Rig) -> None:
     """
     Two callers, one key, one connection.
 
@@ -287,7 +287,7 @@ def test_concurrent_streams_on_one_key_open_one_stream(rig: Rig):
     assert counted.opens == 1
 
 
-def test_unrelated_streams_are_not_serialized(rig: Rig):
+def test_unrelated_streams_are_not_serialized(rig: Rig) -> None:
     """
     The lock is per key, so two different calls still overlap.
 
@@ -325,7 +325,7 @@ def _prompt(text: str) -> ModelMessage:
     return ModelRequest(parts=[UserPromptPart(content=text)])
 
 
-def test_a_stream_closed_by_another_task_still_unwinds(rig: Rig):
+def test_a_stream_closed_by_another_task_still_unwinds(rig: Rig) -> None:
     """
     The stream may be finalized by a different task than the one that opened it.
 
@@ -351,7 +351,7 @@ def test_a_stream_closed_by_another_task_still_unwinds(rig: Rig):
     assert counted.opens == 1
 
 
-def test_a_plain_and_a_streamed_call_on_one_key_coalesce(rig: Rig):
+def test_a_plain_and_a_streamed_call_on_one_key_coalesce(rig: Rig) -> None:
     """
     The two transports share a key by design, so they must share their coordination.
 
@@ -384,7 +384,7 @@ def test_a_plain_and_a_streamed_call_on_one_key_coalesce(rig: Rig):
     assert promoted[0].payload["attempts"] == 2, "the second caller reused rather than drew"
 
 
-def test_record_mode_coalesces_across_transports_too(rig: Rig):
+def test_record_mode_coalesces_across_transports_too(rig: Rig) -> None:
     """
     The same race in record-mode replay, where it fails silently instead of loudly.
 

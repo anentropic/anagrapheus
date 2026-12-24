@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from .conftest import Rig
 
 
-def test_the_side_effect_happens_once_across_a_run_and_its_replay(rig: Rig):
+def test_the_side_effect_happens_once_across_a_run_and_its_replay(rig: Rig) -> None:
     """
     The reason tools are pinned at all.
 
@@ -44,7 +44,7 @@ def test_the_side_effect_happens_once_across_a_run_and_its_replay(rig: Rig):
     assert fetched == ["http://example.test"]
 
 
-def test_different_arguments_are_different_calls(rig: Rig):
+def test_different_arguments_are_different_calls(rig: Rig) -> None:
     """Reuse is per call, not per tool: another url is another fetch."""
     fetched: list[str] = []
 
@@ -60,7 +60,7 @@ def test_different_arguments_are_different_calls(rig: Rig):
     assert fetched == ["a", "b"]
 
 
-def test_an_async_tool_is_awaited_only_on_a_miss(rig: Rig):
+def test_an_async_tool_is_awaited_only_on_a_miss(rig: Rig) -> None:
     """
     A reused pin costs no call at all, rather than one started and thrown away.
 
@@ -80,7 +80,7 @@ def test_an_async_tool_is_awaited_only_on_a_miss(rig: Rig):
     assert calls == [21]
 
 
-def test_the_wrapper_keeps_the_tool_signature(rig: Rig):
+def test_the_wrapper_keeps_the_tool_signature(rig: Rig) -> None:
     """
     pydantic-ai builds the tool schema from the signature, so it has to survive.
 
@@ -95,10 +95,10 @@ def test_the_wrapper_keeps_the_tool_signature(rig: Rig):
     pinned = pinned_tool(rig.ledger, lookup)
 
     assert inspect.signature(pinned) == inspect.signature(lookup)
-    assert pinned.__name__ == "lookup"
+    assert pinned.__name__ == "lookup"  # ty: ignore[missing-attribute] -- a function, seen as a Callable
 
 
-def test_the_pin_records_the_tool_kind(rig: Rig):
+def test_the_pin_records_the_tool_kind(rig: Rig) -> None:
     """A tool draw is distinguishable from a model draw in the log."""
 
     def fetch() -> str:
@@ -111,7 +111,7 @@ def test_the_pin_records_the_tool_kind(rig: Rig):
     assert [e.payload["kind"] for e in promoted] == [TOOL_PIN_KIND]
 
 
-def test_a_result_that_cannot_be_recorded_fails_at_the_draw(rig: Rig):
+def test_a_result_that_cannot_be_recorded_fails_at_the_draw(rig: Rig) -> None:
     """
     A pin that could not be stored is a pin that would not replay.
 
@@ -129,7 +129,7 @@ def test_a_result_that_cannot_be_recorded_fails_at_the_draw(rig: Rig):
         asyncio.run(pinned_tool(rig.ledger, build)())
 
 
-def test_an_argument_keyed_by_its_address_fails_before_the_draw(rig: Rig):
+def test_an_argument_keyed_by_its_address_fails_before_the_draw(rig: Rig) -> None:
     """
     An object whose repr is its memory address keys differently in every process.
 
@@ -151,7 +151,7 @@ def test_an_argument_keyed_by_its_address_fails_before_the_draw(rig: Rig):
     assert ran == []
 
 
-def test_a_tool_taking_run_context_excludes_it_from_the_key(rig: Rig):
+def test_a_tool_taking_run_context_excludes_it_from_the_key(rig: Rig) -> None:
     """
     The context is filled from the run, not by the model, and differs between runs.
 
@@ -172,7 +172,7 @@ def test_a_tool_taking_run_context_excludes_it_from_the_key(rig: Rig):
     assert calls == ["capital"]
 
 
-def test_the_injected_context_is_found_by_annotation_not_by_name(rig: Rig):
+def test_the_injected_context_is_found_by_annotation_not_by_name(rig: Rig) -> None:
     """
     pydantic-ai injects the context by the first parameter's ``RunContext`` annotation.
 
@@ -198,7 +198,7 @@ def test_the_injected_context_is_found_by_annotation_not_by_name(rig: Rig):
     assert calls == ["capital"]
 
 
-def test_an_argument_merely_called_context_is_kept(rig: Rig):
+def test_an_argument_merely_called_context_is_kept(rig: Rig) -> None:
     """
     The other direction, and the one that answers wrongly rather than merely re-drawing.
 
@@ -218,7 +218,7 @@ def test_an_argument_merely_called_context_is_kept(rig: Rig):
     assert asked == [("europe", "q"), ("asia", "q")]
 
 
-def test_a_plain_callable_returning_an_awaitable_is_awaited(rig: Rig):
+def test_a_plain_callable_returning_an_awaitable_is_awaited(rig: Rig) -> None:
     """
     pydantic-ai supports a tool that is not a coroutine function but returns a coroutine.
 

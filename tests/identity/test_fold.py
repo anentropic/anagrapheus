@@ -66,11 +66,11 @@ def snapshot(conn: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
     }
 
 
-def test_fold_declares_the_protocol_shape(rig: Rig):
+def test_fold_declares_the_protocol_shape(rig: Rig) -> None:
     assert rig.fold.name == FOLD_NAME
 
 
-def test_fold_ignores_events_outside_its_vocabulary(rig: Rig):
+def test_fold_ignores_events_outside_its_vocabulary(rig: Rig) -> None:
     rig.types.event("demo", "Unrelated")(Unrelated)
     entity_id, event = establish(rig.types, "alice", provenance="signup")
     rig.commit(event, rig.types.pending(Unrelated(note="not mine")))
@@ -79,7 +79,7 @@ def test_fold_ignores_events_outside_its_vocabulary(rig: Rig):
     assert len(rig.registry.history(entity_id)) == 1
 
 
-def test_catch_up_resumes_above_the_position(rig: Rig):
+def test_catch_up_resumes_above_the_position(rig: Rig) -> None:
     entity_id, event = establish(rig.types, "alice", provenance="signup")
     rig.commit(event)
     rig.commit(alias(rig.types, entity_id, "Alice", "believed"))
@@ -88,7 +88,7 @@ def test_catch_up_resumes_above_the_position(rig: Rig):
     assert [row.kind for row in rig.registry.history(entity_id)] == ["established", "aliased"]
 
 
-def test_re_applying_a_batch_is_idempotent(rig: Rig):
+def test_re_applying_a_batch_is_idempotent(rig: Rig) -> None:
     """The fold contract permits the last batch to be re-applied after a crash."""
     _, event = establish(rig.types, "alice", provenance="signup")
     rig.commit(event)
@@ -100,7 +100,7 @@ def test_re_applying_a_batch_is_idempotent(rig: Rig):
     assert snapshot(rig.store.connection) == before
 
 
-def test_rebuild_equals_incremental(rig: Rig):
+def test_rebuild_equals_incremental(rig: Rig) -> None:
     first, e1 = establish(rig.types, "alice", provenance="signup")
     second, e2 = establish(rig.types, "alicia", provenance="import")
     rig.commit(
@@ -116,7 +116,7 @@ def test_rebuild_equals_incremental(rig: Rig):
     assert snapshot(rig.store.connection) == incremental
 
 
-def test_a_second_fold_name_keeps_its_own_position(rig: Rig):
+def test_a_second_fold_name_keeps_its_own_position(rig: Rig) -> None:
     """Two identity folds over one file are independent projections."""
     other = IdentityFold(rig.identity_store, rig.types, name="identity.shadow")
     _, event = establish(rig.types, "alice", provenance="signup")
@@ -193,7 +193,7 @@ def test_fold_replay_invariance(
     ops: list[tuple[int, int, int]],
     batch_size: int,
     split_at: int,
-):
+) -> None:
     """Straight-through == appended-in-two-goes == rebuilt. Same log, same registry."""
     root = tmp_path_factory.mktemp("identity-prop")
 
@@ -222,7 +222,7 @@ def test_fold_replay_invariance(
     two_go.store.close()
 
 
-def test_fold_rejects_a_vocabulary_that_adapts_to_the_wrong_shape(rig: Rig):
+def test_fold_rejects_a_vocabulary_that_adapts_to_the_wrong_shape(rig: Rig) -> None:
     """A binding that lies about its role is a loud error, not silent corruption."""
     types = EventTypeRegistry()
     register_builtin_events(types)

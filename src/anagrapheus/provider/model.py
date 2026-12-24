@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 import time
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any, TypedDict, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast, override
 
 from pydantic import TypeAdapter
 from pydantic_ai.messages import ModelResponse
@@ -134,6 +134,7 @@ class PinnedModel(WrapperModel):
         self._kind = kind
         self._on_key = on_key
 
+    @override
     async def request(
         self,
         messages: list[ModelMessage],
@@ -167,6 +168,7 @@ class PinnedModel(WrapperModel):
         return response
 
     @asynccontextmanager
+    @override
     async def request_stream(
         self,
         messages: list[ModelMessage],

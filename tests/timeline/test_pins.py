@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
     from pydantic import JsonValue
 
+    from anagrapheus.timeline import PendingEvent
     from anagrapheus.timeline.store import ScratchRow
 
 
@@ -52,7 +53,7 @@ class Effect:
         return {"draw": self.calls}
 
 
-def test_same_key_reuses_across_retries(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_same_key_reuses_across_retries(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     ledger = PinLedger(store, types)
     effect = Effect(results=[{"n": 1}, {"n": 999}])
     key = pin_key("rng", {"die": "d20"})
@@ -66,7 +67,7 @@ def test_same_key_reuses_across_retries(store: SQLiteEventStore, types: EventTyp
     assert row.attempts == 3
 
 
-def test_different_key_draws_fresh(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_different_key_draws_fresh(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     ledger = PinLedger(store, types)
     effect = Effect()
     for die in ("d20", "d6"):
@@ -76,7 +77,9 @@ def test_different_key_draws_fresh(store: SQLiteEventStore, types: EventTypeRegi
     assert effect.calls == 2
 
 
-def test_interpretation_change_reuses_pinned_raw(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_interpretation_change_reuses_pinned_raw(
+    store: SQLiteEventStore, types: EventTypeRegistry
+) -> None:
     """Re-reading a result must not re-draw it — and the caller never sees the raw."""
     ledger = PinLedger(store, types)
     effect = Effect(results=[{"roll": 14}, {"roll": 2}])
@@ -88,7 +91,9 @@ def test_interpretation_change_reuses_pinned_raw(store: SQLiteEventStore, types:
     assert effect.calls == 1
 
 
-def test_commit_promotes_and_clears_atomically(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_commit_promotes_and_clears_atomically(
+    store: SQLiteEventStore, types: EventTypeRegistry
+) -> None:
     ledger = PinLedger(store, types)
     key = pin_key("fetch", {"url": "https://example.com"})
     ledger.resolve(key, kind="fetch", effect=lambda: {"status": 200}, interpret=lambda r: r)
@@ -107,12 +112,12 @@ def test_commit_promotes_and_clears_atomically(store: SQLiteEventStore, types: E
     assert promoted.attempts == 2
 
 
-def test_commit_with_nothing_pinned(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_commit_with_nothing_pinned(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     assert PinLedger(store, types).commit() == 0
     assert list(store.read()) == []
 
 
-def test_abandon_leaves_one_summary(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_abandon_leaves_one_summary(store: SQLiteEventStore, types: EventTypeRegistry) -> None:
     ledger = PinLedger(store, types)
     for name in ("a", "b"):
         key = pin_key("rng", {"which": name})
@@ -130,7 +135,7 @@ def test_abandon_leaves_one_summary(store: SQLiteEventStore, types: EventTypeReg
     assert [(d.kind, d.attempts) for d in summary.discarded] == [("rng", 2), ("rng", 2)]
 
 
-def test_scratch_survives_crash(tmp_path: Path, types: EventTypeRegistry):
+def test_scratch_survives_crash(tmp_path: Path, types: EventTypeRegistry) -> None:
     """A crash mid-unit leaves the pins; a resumed unit reuses instead of re-drawing."""
     path = tmp_path / "t.db"
     first = SQLiteEventStore(path)
@@ -149,7 +154,7 @@ def test_scratch_survives_crash(tmp_path: Path, types: EventTypeRegistry):
     assert list(second.read()) == []  # still nothing canon
 
 
-def test_the_scratch_lists_the_units_left_open(tmp_path: Path, types: EventTypeRegistry):
+def test_the_scratch_lists_the_units_left_open(tmp_path: Path, types: EventTypeRegistry) -> None:
     """
     After a crash, the store lists the units still in the scratch, oldest first.
 
@@ -176,7 +181,9 @@ def test_the_scratch_lists_the_units_left_open(tmp_path: Path, types: EventTypeR
     assert second.scratch_units() == [ledgers[0].unit_id, ledgers[3].unit_id]
 
 
-def test_promote_as_maps_into_app_vocabulary(store: SQLiteEventStore, types: EventTypeRegistry):
+def test_promote_as_maps_into_app_vocabulary(
+    store: SQLiteEventStore, types: EventTypeRegistry
+) -> None:
     from anagrapheus.timeline.envelope import DomainEvent
 
     class DiceRolled(DomainEvent, frozen=True):
@@ -184,7 +191,7 @@ def test_promote_as_maps_into_app_vocabulary(store: SQLiteEventStore, types: Eve
 
     types.event("demo", "DiceRolled")(DiceRolled)
 
-    def promote(row: ScratchRow):
+    def promote(row: ScratchRow) -> PendingEvent:
         assert isinstance(row.result, int)
         return types.pending(DiceRolled(roll=row.result))
 
@@ -217,35 +224,35 @@ materials = st.dictionaries(st.text(min_size=1, max_size=10), json_values, max_s
 
 
 @given(material=materials)
-def test_pin_key_is_deterministic(material: dict[str, JsonValue]):
+def test_pin_key_is_deterministic(material: dict[str, JsonValue]) -> None:
     assert pin_key("k", material) == pin_key("k", material)
 
 
 @given(material=materials)
-def test_pin_key_ignores_insertion_order(material: dict[str, JsonValue]):
+def test_pin_key_ignores_insertion_order(material: dict[str, JsonValue]) -> None:
     reordered = dict(reversed(list(material.items())))
     assert pin_key("k", material) == pin_key("k", reordered)
 
 
 @given(material=materials)
-def test_pin_key_scheme_bump_rekeys(material: dict[str, JsonValue]):
+def test_pin_key_scheme_bump_rekeys(material: dict[str, JsonValue]) -> None:
     assert pin_key("k", material, scheme=1) != pin_key("k", material, scheme=2)
 
 
 @given(material=materials, extra=st.text(min_size=1, max_size=10))
-def test_pin_key_material_change_rekeys(material: dict[str, JsonValue], extra: str):
+def test_pin_key_material_change_rekeys(material: dict[str, JsonValue], extra: str) -> None:
     assume(material.get(extra) != "\x00sentinel")  # otherwise changed == material
     changed: dict[str, JsonValue] = {**material, extra: "\x00sentinel"}
     assert pin_key("k", material) != pin_key("k", changed)
 
 
-def test_pin_key_kind_separates():
+def test_pin_key_kind_separates() -> None:
     assert pin_key("rng", {"a": 1}) != pin_key("fetch", {"a": 1})
 
 
 def test_results_are_json_concrete_before_first_interpretation(
     store: SQLiteEventStore, types: EventTypeRegistry
-):
+) -> None:
     """Interpret sees the same shape on first resolve, retry, and replay."""
     from types import MappingProxyType
     from typing import Any, cast
@@ -272,7 +279,7 @@ def test_results_are_json_concrete_before_first_interpretation(
 
 def test_unserializable_result_fails_before_persisting(
     store: SQLiteEventStore, types: EventTypeRegistry
-):
+) -> None:
     from typing import Any, cast
 
     ledger = PinLedger(store, types)

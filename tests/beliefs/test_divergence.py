@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from doxastica import MemoryCore
 
 
-def test_two_holders_disagreeing_is_a_query(believer: Believer, core: MemoryCore):
+def test_two_holders_disagreeing_is_a_query(believer: Believer, core: MemoryCore) -> None:
     alice = uuid.uuid7()
     truth = believer.for_scope("world")
 
@@ -27,7 +27,7 @@ def test_two_holders_disagreeing_is_a_query(believer: Believer, core: MemoryCore
     ]
 
 
-def test_agreement_is_not_divergence(believer: Believer, core: MemoryCore):
+def test_agreement_is_not_divergence(believer: Believer, core: MemoryCore) -> None:
     alice = uuid.uuid7()
     believer.revise("location", (alice,), "London")
     believer.for_scope("world").revise("location", (alice,), "London")
@@ -37,7 +37,7 @@ def test_agreement_is_not_divergence(believer: Believer, core: MemoryCore):
 
 def test_something_only_one_holder_has_is_an_absence_not_a_contradiction(
     believer: Believer, core: MemoryCore
-):
+) -> None:
     """
     An absence is not a contradiction.
 
@@ -49,7 +49,7 @@ def test_something_only_one_holder_has_is_an_absence_not_a_contradiction(
     assert divergence(core, "agent", "world") == []
 
 
-def test_divergence_needs_both_scopes_to_have_minted_through_one_registry(tmp_path: Path):
+def test_divergence_needs_both_scopes_to_have_minted_through_one_registry(tmp_path: Path) -> None:
     """
     Divergence needs a shared key, shown failing rather than asserted.
 

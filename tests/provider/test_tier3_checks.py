@@ -29,11 +29,13 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.parametrize("check", CHECKS.values(), ids=CHECKS.keys())
-def test_the_check_runs_end_to_end_offline(check: Callable[[Model, Path], None], tmp_path: Path):
+def test_the_check_runs_end_to_end_offline(
+    check: Callable[[Model, Path], None], tmp_path: Path
+) -> None:
     check(TestModel(), tmp_path)
 
 
-def test_the_tool_check_cannot_pass_without_calling_the_tool(tmp_path: Path):
+def test_the_tool_check_cannot_pass_without_calling_the_tool(tmp_path: Path) -> None:
     """
     A model that never calls a tool unless forced to, and the check still exercises one.
 

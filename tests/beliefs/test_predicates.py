@@ -25,7 +25,7 @@ from anagrapheus.beliefs import (
 from .conftest import PREDICATES, build_predicates
 
 
-def test_a_relational_predicate_cannot_be_minted_at_lower_arity():
+def test_a_relational_predicate_cannot_be_minted_at_lower_arity() -> None:
     """
     Keying a relation on one side only, closed mechanically rather than by documentation.
 
@@ -45,12 +45,12 @@ def test_a_relational_predicate_cannot_be_minted_at_lower_arity():
     )
 
 
-def test_an_undeclared_predicate_is_refused():
+def test_an_undeclared_predicate_is_refused() -> None:
     with pytest.raises(UnknownPredicate, match="not declared"):
         build_predicates().belief_id("gossips_about", uuid.uuid7())
 
 
-def test_an_unordered_predicate_mints_one_id_for_both_spellings():
+def test_an_unordered_predicate_mints_one_id_for_both_spellings() -> None:
     predicates = build_predicates()
     a, b = uuid.uuid7(), uuid.uuid7()
 
@@ -59,7 +59,7 @@ def test_an_unordered_predicate_mints_one_id_for_both_spellings():
     assert predicates.belief_id("knows", a, b) != predicates.belief_id("knows", b, a)
 
 
-def test_the_id_carries_scheme_and_namespace():
+def test_the_id_carries_scheme_and_namespace() -> None:
     predicates = build_predicates(namespace="tenant.a")
     entity = uuid.uuid7()
 
@@ -68,7 +68,7 @@ def test_the_id_carries_scheme_and_namespace():
     assert belief_id == f"v{CURRENT_SCHEME}:tenant.a:location({entity})"
 
 
-def test_two_namespaces_mint_different_ids_for_the_same_proposition():
+def test_two_namespaces_mint_different_ids_for_the_same_proposition() -> None:
     """
     Why a namespace is required: revision history keys on the belief id alone, cross-scope.
 
@@ -82,12 +82,12 @@ def test_two_namespaces_mint_different_ids_for_the_same_proposition():
     ).belief_id("location", entity)
 
 
-def test_a_registry_refuses_a_namespace_that_would_break_parsing():
+def test_a_registry_refuses_a_namespace_that_would_break_parsing() -> None:
     with pytest.raises(ValueError, match="may contain only"):
         PredicateRegistry(PREDICATES, namespace="a:b")
 
 
-def test_a_registry_refuses_the_same_predicate_twice():
+def test_a_registry_refuses_the_same_predicate_twice() -> None:
     with pytest.raises(ValueError, match="declared twice"):
         PredicateRegistry(
             [
@@ -108,12 +108,12 @@ def test_a_registry_refuses_the_same_predicate_twice():
         "",
     ],
 )
-def test_a_string_that_is_not_a_belief_id_is_refused(text: str):
+def test_a_string_that_is_not_a_belief_id_is_refused(text: str) -> None:
     with pytest.raises(MalformedBeliefId):
         build_predicates().parse(text)
 
 
-def test_an_unknown_scheme_refuses_to_render_rather_than_re_minting():
+def test_an_unknown_scheme_refuses_to_render_rather_than_re_minting() -> None:
     """
     The point of versioning the scheme: an id this code cannot reproduce says so.
 
@@ -127,7 +127,7 @@ def test_an_unknown_scheme_refuses_to_render_rather_than_re_minting():
         predicates.render(minted)
 
 
-def test_parse_reads_a_foreign_namespace_without_claiming_it():
+def test_parse_reads_a_foreign_namespace_without_claiming_it() -> None:
     """Parsing is not adoption: a registry can read an id it would not have minted."""
     entity = uuid.uuid7()
     foreign = build_predicates("other").belief_id("location", entity)
@@ -152,7 +152,7 @@ _APPLICATIONS = st.sampled_from(PREDICATES).flatmap(
 
 
 @given(application=_APPLICATIONS)
-def test_mint_parse_round_trips(application: tuple[str, list[UUID]]):
+def test_mint_parse_round_trips(application: tuple[str, list[UUID]]) -> None:
     """Whatever is minted parses back to what went in, arranged as the predicate says."""
     name, entities = application
     predicates = build_predicates()
@@ -170,7 +170,7 @@ def test_mint_parse_round_trips(application: tuple[str, list[UUID]]):
     assert predicates.render(parsed) == belief_id
 
 
-def test_an_empty_namespace_is_refused():
+def test_an_empty_namespace_is_refused() -> None:
     """
     The namespace is required *because* an unnamespaced id collides across tenants.
 
@@ -181,7 +181,7 @@ def test_an_empty_namespace_is_refused():
         PredicateRegistry(PREDICATES, namespace="")
 
 
-def test_parse_still_reads_an_id_with_no_namespace():
+def test_parse_still_reads_an_id_with_no_namespace() -> None:
     """
     Strict on the way out, permissive on the way in.
 
@@ -200,7 +200,7 @@ def test_parse_still_reads_an_id_with_no_namespace():
 class TestVocabulary:
     """A functional predicate may close its answers; a relational one already is closed."""
 
-    def test_a_value_outside_the_vocabulary_is_refused(self):
+    def test_a_value_outside_the_vocabulary_is_refused(self) -> None:
         stance = Predicate(
             "stance", 1, PredicateKind.FUNCTIONAL, values=frozenset({"concede", "hold_firm"})
         )
@@ -213,25 +213,25 @@ class TestVocabulary:
         with pytest.raises(OutsideVocabulary):
             stance.check_value(1)
 
-    def test_it_is_a_value_error_to_a_caller_who_knows_none_of_our_types(self):
+    def test_it_is_a_value_error_to_a_caller_who_knows_none_of_our_types(self) -> None:
         stance = Predicate("stance", 1, PredicateKind.FUNCTIONAL, values=frozenset({"a"}))
 
         with pytest.raises(ValueError, match="answers with one of"):
             stance.check_value("b")
 
-    def test_an_undeclared_vocabulary_accepts_anything(self):
+    def test_an_undeclared_vocabulary_accepts_anything(self) -> None:
         Predicate("location", 1, PredicateKind.FUNCTIONAL).check_value("anywhere at all")
 
-    def test_a_relational_predicate_cannot_declare_one(self):
+    def test_a_relational_predicate_cannot_declare_one(self) -> None:
         with pytest.raises(ValueError, match="relational"):
             Predicate("knows", 2, PredicateKind.RELATIONAL, values=frozenset({"yes"}))
 
-    def test_an_empty_vocabulary_is_refused(self):
+    def test_an_empty_vocabulary_is_refused(self) -> None:
         """Declaring no possible answers would make every write fail, so it is a typo."""
         with pytest.raises(ValueError, match="empty vocabulary"):
             Predicate("stance", 1, PredicateKind.FUNCTIONAL, values=frozenset())
 
-    def test_the_vocabulary_is_not_part_of_the_id(self):
+    def test_the_vocabulary_is_not_part_of_the_id(self) -> None:
         """
         Widening a vocabulary must not orphan a belief already held.
 

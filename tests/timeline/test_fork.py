@@ -60,7 +60,7 @@ def _ns(store: SQLiteEventStore, types: EventTypeRegistry) -> list[int]:
 class TestFork:
     def test_copies_the_prefix_verbatim_then_records_lineage(
         self, tmp_path: Path, source: SQLiteEventStore
-    ):
+    ) -> None:
         """The copy keeps event ids and hashes; the Forked after it names the cut and head."""
         target = _store(tmp_path, "target")
         forked = fork(source, target, parent="src", through_seq=3)
@@ -73,19 +73,21 @@ class TestFork:
         assert lineage(target) == ((4, forked),)
         assert target.last_seq() == 4
 
-    def test_leaves_the_source_unchanged(self, tmp_path: Path, source: SQLiteEventStore):
+    def test_leaves_the_source_unchanged(self, tmp_path: Path, source: SQLiteEventStore) -> None:
         """Forking only reads the source."""
         before = list(source.read())
         fork(source, _store(tmp_path, "target"), parent="src", through_seq=2)
         assert list(source.read()) == before
 
-    def test_whole_log_by_default(self, tmp_path: Path, source: SQLiteEventStore):
+    def test_whole_log_by_default(self, tmp_path: Path, source: SQLiteEventStore) -> None:
         """No cut copies everything the source holds."""
         forked = fork(source, _store(tmp_path, "target"), parent="src")
         assert forked.through_seq == 5
         assert forked.parent_head == verify_chain(source.read())
 
-    def test_cut_at_zero_records_lineage_only(self, tmp_path: Path, source: SQLiteEventStore):
+    def test_cut_at_zero_records_lineage_only(
+        self, tmp_path: Path, source: SQLiteEventStore
+    ) -> None:
         """A cut at 0 copies nothing but still writes the Forked."""
         target = _store(tmp_path, "target")
         forked = fork(source, target, parent="src", through_seq=0)
@@ -94,7 +96,7 @@ class TestFork:
 
     def test_then_events_follow_in_the_same_batch(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
-    ):
+    ) -> None:
         """The caller's own events land after the Forked, and the fork reads as one log."""
         target = _store(tmp_path, "target")
         fork(source, target, parent="src", through_seq=2, then=[types.pending(StepTaken(n=99))])
@@ -104,7 +106,7 @@ class TestFork:
     @pytest.mark.parametrize("cut", [6, -1])
     def test_cut_out_of_range_writes_nothing(
         self, tmp_path: Path, source: SQLiteEventStore, cut: int
-    ):
+    ) -> None:
         """A cut past the end, or before the start, is refused before anything is written."""
         target = _store(tmp_path, "target")
         with pytest.raises(ForkOutOfRange):
@@ -113,7 +115,7 @@ class TestFork:
 
     def test_refuses_a_target_that_holds_events(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
-    ):
+    ) -> None:
         """A fork never lands on top of another log."""
         target = _store(tmp_path, "target")
         target.append([types.pending(StepTaken(n=0))])
@@ -123,7 +125,7 @@ class TestFork:
 
     def test_refuses_a_source_whose_chain_is_broken_within_the_copy(
         self, tmp_path: Path, source: SQLiteEventStore
-    ):
+    ) -> None:
         """An edited source is not copied: its copy would carry the edit on a clean chain."""
         source.connection.execute("UPDATE events SET payload = '{\"n\": 42}' WHERE seq = 2")
         target = _store(tmp_path, "target")
@@ -134,7 +136,7 @@ class TestFork:
 
     def test_the_fork_continues_its_own_chain(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
-    ):
+    ) -> None:
         """Events appended to the fork afterwards chain on from the copy and the Forked."""
         target = _store(tmp_path, "target")
         fork(source, target, parent="src", through_seq=2)
@@ -145,7 +147,7 @@ class TestFork:
 
 class TestForked:
     @pytest.mark.parametrize(("cut", "head"), [(3, None), (0, "abc")])
-    def test_a_head_exactly_when_something_was_copied(self, cut: int, head: str | None):
+    def test_a_head_exactly_when_something_was_copied(self, cut: int, head: str | None) -> None:
         """A Forked can't claim a cut with no head, or a head with nothing copied."""
         with pytest.raises(ValueError, match="parent_head"):
             Forked(parent="src", through_seq=cut, parent_head=head)
@@ -154,7 +156,7 @@ class TestForked:
 class TestVerifyFork:
     def test_a_fresh_fork_verifies_against_its_source(
         self, tmp_path: Path, source: SQLiteEventStore
-    ):
+    ) -> None:
         """An untouched fork and source agree at the cut."""
         target = _store(tmp_path, "target")
         forked = fork(source, target, parent="src", through_seq=3)
@@ -162,14 +164,16 @@ class TestVerifyFork:
 
     def test_source_may_grow_after_the_cut(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
-    ):
+    ) -> None:
         """Appending to the source after the fork changes nothing the fork copied."""
         target = _store(tmp_path, "target")
         fork(source, target, parent="src", through_seq=3)
         source.append([types.pending(StepTaken(n=6))])
         verify_fork(target, parent=source)
 
-    def test_an_edit_inside_the_source_prefix_shows(self, tmp_path: Path, source: SQLiteEventStore):
+    def test_an_edit_inside_the_source_prefix_shows(
+        self, tmp_path: Path, source: SQLiteEventStore
+    ) -> None:
         """An edit to the source anywhere before the cut is a divergence on the source's side."""
         target = _store(tmp_path, "target")
         fork(source, target, parent="src", through_seq=3)
@@ -181,7 +185,7 @@ class TestVerifyFork:
 
     def test_a_rewritten_copy_with_a_consistent_chain_shows(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
-    ):
+    ) -> None:
         """A copy rebuilt with a valid chain of its own still fails the recorded head."""
         forked = fork(source, _store(tmp_path, "honest"), parent="src", through_seq=2)
         forged = _store(tmp_path, "forged")
@@ -200,7 +204,7 @@ class TestVerifyFork:
 
     def test_an_edit_inside_the_fork_breaks_its_chain(
         self, tmp_path: Path, source: SQLiteEventStore
-    ):
+    ) -> None:
         """An in-place edit of the fork's own rows is a broken chain."""
         target = _store(tmp_path, "target")
         fork(source, target, parent="src", through_seq=3)
@@ -210,7 +214,7 @@ class TestVerifyFork:
 
     def test_a_fork_of_a_fork_carries_both_lineages(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
-    ):
+    ) -> None:
         """The older Forked is part of the copy; the last one names the direct source."""
         middle = _store(tmp_path, "middle")
         first = fork(source, middle, parent="src", through_seq=2)
@@ -222,14 +226,14 @@ class TestVerifyFork:
 
     def test_a_source_for_an_unforked_log_is_refused(
         self, tmp_path: Path, source: SQLiteEventStore
-    ):
+    ) -> None:
         """Naming a source for a log with no lineage is a caller mistake."""
         with pytest.raises(ValueError, match="never forked"):
             verify_fork(source, parent=_store(tmp_path, "other"))
 
     def test_a_head_under_another_scheme_is_refused_not_called_tampering(
         self, tmp_path: Path, source: SQLiteEventStore, types: EventTypeRegistry
-    ):
+    ) -> None:
         """A head recorded under a hash scheme this code doesn't compute is its own error."""
         log = _store(tmp_path, "log")
         log.append([types.pending(StepTaken(n=1))])
@@ -240,6 +244,6 @@ class TestVerifyFork:
         with pytest.raises(ForkSchemeUnknown):
             verify_fork(log)
 
-    def test_an_unforked_log_verifies_with_no_lineage(self, source: SQLiteEventStore):
+    def test_an_unforked_log_verifies_with_no_lineage(self, source: SQLiteEventStore) -> None:
         """Without a Forked, verify_fork is only the chain check."""
         assert verify_fork(source) == ()

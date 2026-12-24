@@ -7,7 +7,7 @@ This document provides context for AI assistants (like Claude Code) working on t
 - **Source**: `src/anagrapheus/` - All package code
 - **Tests**: `tests/` - Pytest test suite with fixtures in conftest.py
 - **Build**: uv + pyproject.toml, uv_build backend
-- **Python**: >=3.14, strict type checking enabled
+- **Python**: >=3.14, type-checked with ty
 - **Subpackages**: `anagrapheus.timeline` (event log, folds, pins, replay); later
   `anagrapheus.identity`, `.beliefs`, `.provider`, `.chronicle`. See `_design/` for
   the design notes governing layout and testing.
@@ -22,7 +22,7 @@ prek run --all-files  # Runs all hooks (typecheck, lint, format, test)
 
 Or run individually:
 ```bash
-uv run basedpyright  # Type checking (strict mode)
+uv run ty check      # Type checking
 uv run ruff check    # Linting
 uv run ruff format --check  # Format validation
 uv run pytest        # Test suite
@@ -34,7 +34,7 @@ Apply formatting: `uv run ruff format`
 
 - **Line length**: 100 characters maximum
 - **Docstrings**: Multi-line docstrings use D213 format (summary on second line after opening quotes)
-- **Type annotations**: Strict mode enabled, avoid `# type: ignore`, prefer pyproject.toml-level exemptions
+- **Type annotations**: fix types rather than suppress findings. Where no type hint can say it, write `# ty: ignore[rule] -- reason`; a pyproject.toml-level exemption is the last resort
 - **Import sorting**: Automated via ruff isort (I rules)
 
 ## Development Workflow
@@ -47,7 +47,8 @@ Apply formatting: `uv run ruff format`
 
 ## Type Checking Notes
 
-- `reportPrivateUsage = false` in basedpyright config - tests may access private members
+- ty runs with extra rules on and warnings as errors (`[tool.ty.*]` in pyproject.toml); ruff's `ANN` rules catch unannotated parameters, which ty treats as unknown
+- Silence a ty finding with `# ty: ignore[rule] -- reason`, and only where no type hint can say it
 - Use `from __future__ import annotations` only when necessary for forward references
 - Use `TYPE_CHECKING` blocks to avoid circular imports
 
@@ -80,7 +81,7 @@ uv sync --dev
 prek run --all-files
 
 # Run quality checks individually
-uv run basedpyright && uv run ruff check && uv run ruff format --check && uv run pytest
+uv run ty check && uv run ruff check && uv run ruff format --check && uv run pytest
 
 # Auto-fix formatting and linting
 uv run ruff format && uv run ruff check --fix

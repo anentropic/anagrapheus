@@ -54,13 +54,13 @@ def _normalized_schema(conn: sqlite3.Connection) -> set[str]:
     return {" ".join(sql.split()) for (sql,) in rows}
 
 
-def test_identity_versions_independently_of_the_timeline(rig: Rig):
+def test_identity_versions_independently_of_the_timeline(rig: Rig) -> None:
     conn = rig.store.connection
     assert component_version(conn, COMPONENT) == LATEST_VERSION
     assert component_version(conn, TIMELINE_COMPONENT) >= 1
 
 
-def test_both_components_share_one_file(rig: Rig):
+def test_both_components_share_one_file(rig: Rig) -> None:
     names = {
         row[0]
         for row in rig.store.connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -68,7 +68,7 @@ def test_both_components_share_one_file(rig: Rig):
     assert {"events", "pin_scratch", "identity_entities", "identity_aliases"} <= names
 
 
-def test_fresh_equals_migrated_from_every_version(tmp_path: Path):
+def test_fresh_equals_migrated_from_every_version(tmp_path: Path) -> None:
     fresh = sqlite3.connect(tmp_path / "fresh.db", autocommit=True)
     migrate(fresh, COMPONENT, MIGRATIONS)
     expected = _normalized_schema(fresh)
@@ -83,7 +83,7 @@ def test_fresh_equals_migrated_from_every_version(tmp_path: Path):
         assert _normalized_schema(conn) == expected, f"divergent schema from v{start}"
 
 
-def test_a_newer_identity_component_refuses_to_open(tmp_path: Path):
+def test_a_newer_identity_component_refuses_to_open(tmp_path: Path) -> None:
     path = tmp_path / "future.db"
     store = SQLiteEventStore(path)
     conn = store.connection
@@ -93,7 +93,7 @@ def test_a_newer_identity_component_refuses_to_open(tmp_path: Path):
     store.close()
 
 
-def test_reset_empties_the_projection_but_keeps_the_schema(rig: Rig):
+def test_reset_empties_the_projection_but_keeps_the_schema(rig: Rig) -> None:
     entity_id, event = establish(rig.types, "alice", provenance="signup")
     rig.commit(event, alias(rig.types, entity_id, "Alice", "believed"))
     assert rig.identity_store.entity(entity_id) is not None
@@ -105,7 +105,7 @@ def test_reset_empties_the_projection_but_keeps_the_schema(rig: Rig):
     assert _normalized_schema(rig.store.connection)  # tables still there
 
 
-def test_split_of_an_unfolded_original_still_records(rig: Rig):
+def test_split_of_an_unfolded_original_still_records(rig: Rig) -> None:
     """A split naming an entity the fold never saw must not lose the new entities."""
     from anagrapheus.identity import split as split_decision
 
@@ -117,7 +117,7 @@ def test_split_of_an_unfolded_original_still_records(rig: Rig):
     assert rig.registry.resolve("ghost").sole() == carved
 
 
-def test_a_decision_older_than_the_latest_applied_is_refused(rig: Rig):
+def test_a_decision_older_than_the_latest_applied_is_refused(rig: Rig) -> None:
     """
     Decisions land in log order or not at all; the latest one may land again.
 
@@ -249,7 +249,7 @@ def _path_members(conn: sqlite3.Connection) -> set[tuple[object, ...]]:
     }
 
 
-def test_a_populated_v1_projection_backfills_each_shown_row_as_a_claim(tmp_path: Path):
+def test_a_populated_v1_projection_backfills_each_shown_row_as_a_claim(tmp_path: Path) -> None:
     """
     Every row v1 shows becomes its holder's own claim; nothing else changes.
 
@@ -280,7 +280,7 @@ def test_a_populated_v1_projection_backfills_each_shown_row_as_a_claim(tmp_path:
         rig.store.close()
 
 
-def test_the_v1_fixture_is_what_the_fold_writes(tmp_path: Path):
+def test_the_v1_fixture_is_what_the_fold_writes(tmp_path: Path) -> None:
     """
     The hand-written v1 rows are what folding the same log writes today.
 
@@ -297,7 +297,9 @@ def test_the_v1_fixture_is_what_the_fold_writes(tmp_path: Path):
         rig.store.close()
 
 
-def test_an_unmerge_over_a_migrated_v1_merge_gives_nothing_back_until_rebuild(tmp_path: Path):
+def test_an_unmerge_over_a_migrated_v1_merge_gives_nothing_back_until_rebuild(
+    tmp_path: Path,
+) -> None:
     """
     The merge is undone, but the rows it moved have no path to follow back.
 
@@ -463,7 +465,7 @@ def _without_json_paths(rows: list[tuple[object, ...]]) -> list[tuple[object, ..
     return [(form, seq, stance, entity, aside) for form, seq, stance, entity, _, aside in rows]
 
 
-def test_the_v2_fixture_is_what_the_fold_writes(tmp_path: Path):
+def test_the_v2_fixture_is_what_the_fold_writes(tmp_path: Path) -> None:
     """
     The hand-written v2 rows are what folding the same log writes today.
 
@@ -493,7 +495,7 @@ def test_the_v2_fixture_is_what_the_fold_writes(tmp_path: Path):
 @pytest.mark.parametrize("with_path_rows", [True, False], ids=["v2-rows", "json-only"])
 def test_a_populated_v2_projection_keeps_its_paths_through_v3(
     tmp_path: Path, *, with_path_rows: bool
-):
+) -> None:
     """
     Migrating drops the JSON column and keeps every path as membership rows.
 

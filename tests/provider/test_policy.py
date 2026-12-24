@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 import pytest
 from pydantic_ai import Agent
@@ -55,7 +55,7 @@ def material(
     return POLICY.material(messages, model_id, parameters, settings)
 
 
-def test_two_identical_calls_a_moment_apart_are_one_call():
+def test_two_identical_calls_a_moment_apart_are_one_call() -> None:
     """
     The failure that would make pinning useless while appearing to work.
 
@@ -70,7 +70,7 @@ def test_two_identical_calls_a_moment_apart_are_one_call():
     assert first == second
 
 
-def test_provider_assigned_ids_do_not_reach_the_key():
+def test_provider_assigned_ids_do_not_reach_the_key() -> None:
     """
     ``tool_call_id`` pairs a call with its return, and is assigned by the provider.
 
@@ -83,7 +83,7 @@ def test_provider_assigned_ids_do_not_reach_the_key():
     assert material([call], "m", PARAMS) == material([same], "m", PARAMS)
 
 
-def test_a_tool_return_keys_on_what_came_back():
+def test_a_tool_return_keys_on_what_came_back() -> None:
     """The content is what the next draw is conditioned on; the ids and clock are not."""
     one = ModelRequest(parts=[ToolReturnPart("lookup", "Portugal", tool_call_id="a")])
     time.sleep(0.01)
@@ -94,14 +94,14 @@ def test_a_tool_return_keys_on_what_came_back():
     assert material([one], "m", PARAMS) != material([different], "m", PARAMS)
 
 
-def test_the_model_identity_is_part_of_the_call():
+def test_the_model_identity_is_part_of_the_call() -> None:
     """Two models asked the same question are two draws, not one."""
     messages = [ModelRequest(parts=[UserPromptPart(content="hi")])]
 
     assert material(messages, "one", PARAMS) != material(messages, "two", PARAMS)
 
 
-def test_the_available_tools_are_part_of_the_call():
+def test_the_available_tools_are_part_of_the_call() -> None:
     """
     What the model may call changes what it draws, so the tool set belongs in the key.
 
@@ -117,7 +117,7 @@ def test_the_available_tools_are_part_of_the_call():
     assert without != with_tool
 
 
-def test_the_required_output_shape_is_part_of_the_call():
+def test_the_required_output_shape_is_part_of_the_call() -> None:
     """
     A schema the model is *told* to satisfy changes what it generates, so it is in.
 
@@ -138,7 +138,7 @@ def test_the_required_output_shape_is_part_of_the_call():
     assert plain != structured
 
 
-def test_an_application_policy_replaces_the_default(rig: Rig):
+def test_an_application_policy_replaces_the_default(rig: Rig) -> None:
     """
     The application owns the canonicalization policy, and it means it.
 
@@ -162,7 +162,7 @@ def test_an_application_policy_replaces_the_default(rig: Rig):
     assert second.output == "Lisbon"
 
 
-def test_an_unknown_part_kind_keeps_its_content():
+def test_an_unknown_part_kind_keeps_its_content() -> None:
     """
     The default reduces by *exclusion*, so a part type it has never seen still counts.
 
@@ -194,7 +194,7 @@ class _After:
     part_kind: str = "probe"
 
 
-def test_a_field_added_at_its_default_does_not_change_the_key():
+def test_a_field_added_at_its_default_does_not_change_the_key() -> None:
     """
     A library upgrade that changes nothing about the call changes no key.
 
@@ -209,7 +209,7 @@ def test_a_field_added_at_its_default_does_not_change_the_key():
     assert before == after
 
 
-def test_a_private_field_stays_out_of_the_key_whatever_it_holds():
+def test_a_private_field_stays_out_of_the_key_whatever_it_holds() -> None:
     """Private bookkeeping (pydantic-ai's telemetry fields) is never keyed, set or not."""
     quiet = material([ModelRequest(parts=[cast("UserPromptPart", _After("hi"))])], "m", PARAMS)
     traced = material(
@@ -229,7 +229,7 @@ class _Tagged:
     part_kind: str = "tagged"
 
 
-def test_a_set_is_keyed_in_sorted_order():
+def test_a_set_is_keyed_in_sorted_order() -> None:
     """A set dumps in hash order, which differs between processes, so it is sorted."""
     tags = {f"tag-{n}" for n in range(32)}
     keyed = material([ModelRequest(parts=[cast("UserPromptPart", _Tagged(tags))])], "m", PARAMS)
@@ -238,7 +238,7 @@ def test_a_set_is_keyed_in_sorted_order():
     assert messages[0]["parts"][0]["tags"] == sorted(tags)
 
 
-def test_a_field_set_away_from_its_default_changes_the_key():
+def test_a_field_set_away_from_its_default_changes_the_key() -> None:
     """What was chosen is keyed: a new field set to anything but its default counts."""
     plain = material([ModelRequest(parts=[cast("UserPromptPart", _After("hi"))])], "m", PARAMS)
     styled = material(
@@ -251,7 +251,7 @@ def test_a_field_set_away_from_its_default_changes_the_key():
     assert len({str(plain), str(styled), str(marked)}) == 3
 
 
-def test_a_part_kind_is_kept_at_its_default():
+def test_a_part_kind_is_kept_at_its_default() -> None:
     """
     A part's kind is what tells one part type from another, so it stays in the key.
 
@@ -264,7 +264,7 @@ def test_a_part_kind_is_kept_at_its_default():
     assert said != told
 
 
-def test_a_tool_keys_on_the_options_set_on_it():
+def test_a_tool_keys_on_the_options_set_on_it() -> None:
     """A tool's options at their default stay out of its key; one set away comes in."""
     plain = ToolDefinition(name="look", parameters_json_schema={"type": "object"})
     strict = ToolDefinition(name="look", parameters_json_schema={"type": "object"}, strict=True)
@@ -280,7 +280,7 @@ def test_a_tool_keys_on_the_options_set_on_it():
     assert keyed(strict)["strict"] is True
 
 
-def test_a_tool_that_keeps_its_name_but_changes_contract_is_a_different_call():
+def test_a_tool_that_keeps_its_name_but_changes_contract_is_a_different_call() -> None:
     """
     Keying tools by name alone replays an answer produced under a different contract.
 
@@ -304,7 +304,7 @@ def test_a_tool_that_keeps_its_name_but_changes_contract_is_a_different_call():
     )
 
 
-def test_an_output_tool_that_changes_schema_is_a_different_call():
+def test_an_output_tool_that_changes_schema_is_a_different_call() -> None:
     """The same hazard on the output side: the answer's required shape is sent too."""
     before = ToolDefinition(name="final", parameters_json_schema={"required": ["city"]})
     after = ToolDefinition(name="final", parameters_json_schema={"required": ["country"]})
@@ -314,7 +314,7 @@ def test_an_output_tool_that_changes_schema_is_a_different_call():
     )
 
 
-def test_capabilities_beyond_the_function_tools_are_keyed():
+def test_capabilities_beyond_the_function_tools_are_keyed() -> None:
     """
     ``native_tools`` and tool visibility change what the model may do, so they count.
 
@@ -329,7 +329,7 @@ def test_capabilities_beyond_the_function_tools_are_keyed():
     assert plain != thinking
 
 
-def test_prompt_caching_does_not_change_the_key():
+def test_prompt_caching_does_not_change_the_key() -> None:
     """
     A cache hit serves the same prompt for less; the model is asked nothing different.
 
@@ -343,7 +343,7 @@ def test_prompt_caching_does_not_change_the_key():
     assert plain == cached
 
 
-def test_tool_order_does_not_change_the_key():
+def test_tool_order_does_not_change_the_key() -> None:
     """
     The same tools declared in another order are the same capability set.
 
@@ -358,7 +358,7 @@ def test_tool_order_does_not_change_the_key():
     )
 
 
-def test_a_setting_that_changes_the_draw_changes_the_key():
+def test_a_setting_that_changes_the_draw_changes_the_key() -> None:
     """
     A temperature change is a different draw; replaying the old answer would be a bug.
 
@@ -374,7 +374,7 @@ def test_a_setting_that_changes_the_draw_changes_the_key():
     assert material(messages, "m", PARAMS, {"max_tokens": 10}) != material(messages, "m", PARAMS)
 
 
-def test_a_setting_keyed_by_its_address_is_refused():
+def test_a_setting_keyed_by_its_address_is_refused() -> None:
     """A default repr names a memory address, so the key would differ in every process."""
 
     class Opaque:
@@ -387,7 +387,7 @@ def test_a_setting_keyed_by_its_address_is_refused():
         material(messages, "m", PARAMS, settings)
 
 
-def test_a_setting_about_delivery_does_not():
+def test_a_setting_about_delivery_does_not() -> None:
     """
     Settings about how the call travels stay out of the key.
 
@@ -421,7 +421,7 @@ def test_a_setting_about_delivery_does_not():
         ("google_cloud_service_tier", "flex_only"),
     ],
 )
-def test_a_provider_service_tier_does_not_change_the_key(name: str, value: str):
+def test_a_provider_service_tier_does_not_change_the_key(name: str, value: str) -> None:
     """A service tier is about delivery whichever provider's prefix it carries."""
     messages = [ModelRequest(parts=[UserPromptPart(content="hi")])]
     tiered = cast("ModelSettings", {name: value, "temperature": 0.2})
@@ -444,7 +444,7 @@ def test_a_provider_service_tier_does_not_change_the_key(name: str, value: str):
         ("openrouter_usage", {"include": True}),
     ],
 )
-def test_a_setting_that_reports_on_the_draw_still_changes_the_key(name: str, value: Json):
+def test_a_setting_that_reports_on_the_draw_still_changes_the_key(name: str, value: Json) -> None:
     """
     Token probabilities and usage accounting stay keyed.
 
@@ -459,7 +459,7 @@ def test_a_setting_that_reports_on_the_draw_still_changes_the_key(name: str, val
     )
 
 
-def test_storing_the_completion_still_changes_the_key():
+def test_storing_the_completion_still_changes_the_key() -> None:
     """
     ``openai_store`` stays keyed.
 
@@ -473,7 +473,7 @@ def test_storing_the_completion_still_changes_the_key():
     assert material(messages, "m", PARAMS, stored) != material(messages, "m", PARAMS, unstored)
 
 
-def test_no_draw_settings_keys_as_it_did_before_settings_were_keyed():
+def test_no_draw_settings_keys_as_it_did_before_settings_were_keyed() -> None:
     """
     Material with nothing to say about settings has no ``settings`` entry at all.
 
@@ -486,7 +486,7 @@ def test_no_draw_settings_keys_as_it_did_before_settings_were_keyed():
     assert "settings" not in material(messages, "m", PARAMS, {})
 
 
-def test_the_model_own_settings_are_keyed_with_the_run_ones(rig: Rig):
+def test_the_model_own_settings_are_keyed_with_the_run_ones(rig: Rig) -> None:
     """
     A temperature set on the wrapped model is the same as one passed to the run.
 
@@ -585,7 +585,7 @@ def route_key(rig: Rig, route: Route, settings: ModelSettings) -> PinKey:
 
 
 @pytest.mark.parametrize("name", ROUTES)
-def test_a_session_or_user_id_does_not_change_the_key(rig: Rig, name: str):
+def test_a_session_or_user_id_does_not_change_the_key(rig: Rig, name: str) -> None:
     """
     Two games sending different session ids ask the model the same thing.
 
@@ -601,7 +601,7 @@ def test_a_session_or_user_id_does_not_change_the_key(rig: Rig, name: str):
 
 
 @pytest.mark.parametrize("name", ROUTES)
-def test_a_draw_changing_extra_body_still_changes_the_key(rig: Rig, name: str):
+def test_a_draw_changing_extra_body_still_changes_the_key(rig: Rig, name: str) -> None:
     """
     Only the identity keys leave ``extra_body``; reasoning settings riding there stay.
 
@@ -615,7 +615,7 @@ def test_a_draw_changing_extra_body_still_changes_the_key(rig: Rig, name: str):
     assert low != high
 
 
-def test_an_extra_body_holding_only_a_session_id_keys_as_none():
+def test_an_extra_body_holding_only_a_session_id_keys_as_none() -> None:
     """A call that only adds a session id keys as the same call sent without one."""
     messages = [ModelRequest(parts=[UserPromptPart(content="hi")])]
     with_session = cast("ModelSettings", {"extra_body": {"session_id": "game-1"}})
@@ -625,7 +625,7 @@ def test_an_extra_body_holding_only_a_session_id_keys_as_none():
     assert material(messages, "m", PARAMS, with_user) == material(messages, "m", PARAMS)
 
 
-def test_a_call_keys_as_the_model_prepares_it(rig: Rig):
+def test_a_call_keys_as_the_model_prepares_it(rig: Rig) -> None:
     """
     An ``"auto"`` output mode keys as the mode the model resolves it to.
 
@@ -650,10 +650,11 @@ def test_a_call_keys_as_the_model_prepares_it(rig: Rig):
 
 def test_a_request_the_model_refuses_to_prepare_is_logged(
     rig: Rig, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """Preparing runs before the call is tracked, so its failure is logged where it happens."""
 
     class Refuses(FunctionModel):
+        @override
         def prepare_request(
             self,
             model_settings: ModelSettings | None,

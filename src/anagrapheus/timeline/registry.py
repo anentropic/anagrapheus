@@ -15,6 +15,7 @@ from anagrapheus.timeline.envelope import DomainEvent, Envelope, PendingEvent
 from anagrapheus.timeline.errors import DuplicateEventType, UnknownEventType
 
 if TYPE_CHECKING:
+    import builtins
     from collections.abc import Callable, Mapping
     from uuid import UUID
 
@@ -72,10 +73,10 @@ class EventTypeRegistry:
 
     def event[E: DomainEvent](
         self, namespace: str, type: str, version: int = 1
-    ) -> Callable[[type[E]], type[E]]:
+    ) -> Callable[[builtins.type[E]], builtins.type[E]]:
         """Class-decorator sugar over :meth:`register`."""
 
-        def decorate(model: type[E]) -> type[E]:
+        def decorate(model: builtins.type[E]) -> builtins.type[E]:
             self.register(EventKey(namespace, type, version), model)
             return model
 

@@ -20,6 +20,7 @@ from examples.negotiation.agent import (
     record_offer,
     record_reading,
 )
+from examples.negotiation.domain import PositionStated
 from examples.negotiation.rounds import Leak, play_round
 from examples.negotiation.scopes import held, stated
 from examples.negotiation.scripted import respond, scripted
@@ -27,7 +28,13 @@ from examples.negotiation.story import CLAUSE, RoundSummary
 from examples.negotiation.table import Table
 from pydantic import ValidationError
 from pydantic_ai.exceptions import UnexpectedModelBehavior
-from pydantic_ai.messages import ModelRequest, ModelResponse, ToolCallPart, is_retry
+from pydantic_ai.messages import (
+    ModelRequest,
+    ModelResponse,
+    ToolCallPart,
+    UserPromptPart,
+    is_retry,
+)
 from pydantic_ai.models.function import FunctionModel
 
 from anagrapheus.chronicle import Anchors
@@ -64,7 +71,7 @@ def _proposals(prompts: list[str]) -> list[str]:
     return [p for p in prompts if "propose whether to concede" in p]
 
 
-def test_a_round_is_simultaneous(table: Table):
+def test_a_round_is_simultaneous(table: Table) -> None:
     """
     Neither side sees the other's offer inside the round it was made.
 
@@ -85,7 +92,7 @@ def test_a_round_is_simultaneous(table: Table):
     )
 
 
-def test_a_round_refuses_a_third_party(table: Table):
+def test_a_round_refuses_a_third_party(table: Table) -> None:
     """A brief is pairwise, so a three-way round raises rather than guessing a shape."""
     _opened(table)
     table.seat("us")
@@ -97,7 +104,7 @@ def test_a_round_refuses_a_third_party(table: Table):
         play_round(table, agents, clause=CLAUSE, number=1)
 
 
-def test_a_reading_cannot_name_a_nested_predicate():
+def test_a_reading_cannot_name_a_nested_predicate() -> None:
     """
     Nested belief is never stored, enforced by the output type, not by the prompt.
 
@@ -106,16 +113,18 @@ def test_a_reading_cannot_name_a_nested_predicate():
     prompt asking a model not to do something is a request; this is a wall.
     """
     with pytest.raises(ValidationError):
-        Reading(
-            about="uk",
-            clause=CLAUSE,
-            predicate="believes",  # type: ignore[arg-type]
-            value="concede",
-            because="they seemed to know",
+        Reading.model_validate(
+            {
+                "about": "uk",
+                "clause": CLAUSE,
+                "predicate": "believes",
+                "value": "concede",
+                "because": "they seemed to know",
+            }
         )
 
 
-def test_a_reading_can_only_conclude_what_the_brief_reads():
+def test_a_reading_can_only_conclude_what_the_brief_reads() -> None:
     """
     The update call may write only ``red_line``, because it is the only one read back.
 
@@ -127,16 +136,18 @@ def test_a_reading_can_only_conclude_what_the_brief_reads():
     brief line closed, reopened through the predicate beside it.
     """
     with pytest.raises(ValidationError):
-        Reading(
-            about="uk",
-            clause=CLAUSE,
-            predicate="position",  # type: ignore[arg-type]
-            value="concede",
-            because="what they want, which nothing would read",
+        Reading.model_validate(
+            {
+                "about": "uk",
+                "clause": CLAUSE,
+                "predicate": "position",
+                "value": "concede",
+                "because": "what they want, which nothing would read",
+            }
         )
 
 
-def test_a_reading_naming_nobody_raises_rather_than_keyerrors(table: Table):
+def test_a_reading_naming_nobody_raises_rather_than_keyerrors(table: Table) -> None:
     """A model naming a party that is not at the table is ordinary, and caught."""
     _opened(table)
     premise = record_offer(
@@ -149,7 +160,7 @@ def test_a_reading_naming_nobody_raises_rather_than_keyerrors(table: Table):
         record_reading(table, reading, party="eu", premise=premise)
 
 
-def test_an_offer_on_another_clause_is_refused(table: Table):
+def test_an_offer_on_another_clause_is_refused(table: Table) -> None:
     """
     ``offer.clause`` is checked against the clause being negotiated.
 
@@ -168,7 +179,7 @@ def test_an_offer_on_another_clause_is_refused(table: Table):
         )
 
 
-def test_a_conclusion_cites_a_real_event(table: Table):
+def test_a_conclusion_cites_a_real_event(table: Table) -> None:
     """
     A belief's ``source_event_id`` names an event that is actually in the log.
 
@@ -197,7 +208,7 @@ def test_a_conclusion_cites_a_real_event(table: Table):
         assert turn.said.source_event_id in in_the_log
 
 
-def test_no_conclusion_is_written_when_another_party_output_is_invalid(table: Table):
+def test_no_conclusion_is_written_when_another_party_output_is_invalid(table: Table) -> None:
     """
     A round validates every party's output before writing any of it.
 
@@ -215,7 +226,9 @@ def test_no_conclusion_is_written_when_another_party_output_is_invalid(table: Ta
 
     def astray(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         """The UK's update names a party that is not at the table, every time."""
-        prompt = str(messages[0].parts[-1].content)  # type: ignore[union-attr]
+        part = messages[0].parts[-1]
+        assert isinstance(part, UserPromptPart)
+        prompt = str(part.content)
         if "negotiating for uk" in prompt and "Record one conclusion" in prompt:
             return ModelResponse(
                 parts=[
@@ -259,7 +272,7 @@ def test_no_conclusion_is_written_when_another_party_output_is_invalid(table: Ta
     assert after.keys() == before.keys()
 
 
-def test_a_misnamed_clause_is_sent_back_and_the_retry_replays(table: Table):
+def test_a_misnamed_clause_is_sent_back_and_the_retry_replays(table: Table) -> None:
     """
     An offer naming the clause wrongly is returned to the model, which tries again.
 
@@ -301,7 +314,7 @@ def test_a_misnamed_clause_is_sent_back_and_the_retry_replays(table: Table):
     assert replay.divergence is None
 
 
-def test_a_conclusion_records_what_it_rests_on(table: Table):
+def test_a_conclusion_records_what_it_rests_on(table: Table) -> None:
     """
     Retracting the premise reports the conclusion that stood on it.
 
@@ -330,7 +343,7 @@ def test_a_conclusion_records_what_it_rests_on(table: Table):
     assert [state.state_id for state in impact.reached] == [conclusion.state_id]
 
 
-def test_a_conclusion_lands_in_the_concluding_party_own_scope(table: Table):
+def test_a_conclusion_lands_in_the_concluding_party_own_scope(table: Table) -> None:
     """
     The EU concluding something about the UK does not write into the UK's mind.
 
@@ -362,7 +375,7 @@ def test_a_conclusion_lands_in_the_concluding_party_own_scope(table: Table):
     )
 
 
-def test_a_leak_seeds_belief_about_access_and_not_the_truth(table: Table):
+def test_a_leak_seeds_belief_about_access_and_not_the_truth(table: Table) -> None:
     """
     Access is staged, and a party absent from the staging believes nobody heard it.
 
@@ -400,7 +413,7 @@ def test_a_leak_seeds_belief_about_access_and_not_the_truth(table: Table):
     assert played.turn("uk").reading.about == "eu"
 
 
-def test_an_offer_is_said_in_the_room_and_the_belief_cites_it(table: Table):
+def test_an_offer_is_said_in_the_room_and_the_belief_cites_it(table: Table) -> None:
     """
     The ``stated`` belief was caused by the ``PositionStated`` it records.
 
@@ -421,12 +434,13 @@ def test_an_offer_is_said_in_the_room_and_the_belief_cites_it(table: Table):
     envelopes = {stored.envelope.event_id: stored.envelope for stored, _ in table.reader.read()}
     cause = envelopes[state.source_event_id].causation_id
     said = next(event for stored, event in table.reader.read() if stored.envelope.event_id == cause)
-    assert said.position == "concede"  # type: ignore[attr-defined]
-    assert said.heard_by == ("eu", "uk")  # type: ignore[attr-defined]
+    assert isinstance(said, PositionStated)
+    assert said.position == "concede"
+    assert said.heard_by == ("eu", "uk")
     assert state.scope_id == stated("eu")
 
 
-def test_a_round_closes_a_chronicle_unit(tmp_path: Path):
+def test_a_round_closes_a_chronicle_unit(tmp_path: Path) -> None:
     """
     ``RoundClosed`` is the boundary, so one round consolidates to one section.
 
@@ -458,7 +472,7 @@ def test_a_round_closes_a_chronicle_unit(tmp_path: Path):
         table.close()
 
 
-def test_the_archive_is_drawn_once_and_replayed(table: Table):
+def test_the_archive_is_drawn_once_and_replayed(table: Table) -> None:
     """
     A pinned tool fires on the live run and not on the replay.
 
@@ -488,7 +502,7 @@ def test_the_archive_is_drawn_once_and_replayed(table: Table):
     assert replay.divergence is None
 
 
-def test_the_chronicle_never_carries_a_private_event_to_a_party(tmp_path: Path):
+def test_the_chronicle_never_carries_a_private_event_to_a_party(tmp_path: Path) -> None:
     """
     A shared projection cannot describe a private event, because everyone reads it.
 
@@ -543,7 +557,7 @@ def test_the_chronicle_never_carries_a_private_event_to_a_party(tmp_path: Path):
         table.close()
 
 
-def test_everything_said_is_believed_to_have_been_heard(table: Table):
+def test_everything_said_is_believed_to_have_been_heard(table: Table) -> None:
     """
     A public offer seeds access-beliefs, and without them every derived model is empty.
 
@@ -565,7 +579,7 @@ def test_everything_said_is_believed_to_have_been_heard(table: Table):
     assert table.model_held_by("eu", "uk").beliefs, "and the model built from them is not empty"
 
 
-def test_a_bottom_line_written_as_a_sentence_is_sent_back(table: Table):
+def test_a_bottom_line_written_as_a_sentence_is_sent_back(table: Table) -> None:
     """
     A reading's value is one of three words, and a sentence is returned to the model.
 
