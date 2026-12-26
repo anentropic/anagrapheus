@@ -6,7 +6,7 @@ workflows:
     '.github/workflows/ci.yml': []
     '.github/workflows/claude-review.yml': []
     '.github/workflows/dependabot-automerge.yml':
-        - 'actions/create-github-app-token@v3.4.0'
+        - 'actions/create-github-app-token@v3.5.0'
     '.github/workflows/docs.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
@@ -15,7 +15,7 @@ workflows:
     '.github/workflows/pr.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
-        - 'mishakav/pytest-coverage-comment@v1.13.1'
+        - 'mishakav/pytest-coverage-comment@v1.13.2'
     '.github/workflows/quality.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
@@ -25,7 +25,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'orhun/git-cliff-action@v4.9.1'
-        - 'softprops/action-gh-release@v3.0.6'
+        - 'softprops/action-gh-release@v3.1.0'
     '.github/workflows/tier3.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
@@ -33,7 +33,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/weekly.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/create-github-app-token@v3.4.0'
+        - 'actions/create-github-app-token@v3.5.0'
         - 'anthropics/claude-code-action@v1.0.298'
         - 'astral-sh/setup-uv@v10.4.2'
 dependencies:
@@ -42,9 +42,9 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
-    'actions/create-github-app-token@v3.4.0':
-        ref: 'v3.4.0'
-        commit: 'sha1-f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
+    'actions/create-github-app-token@v3.5.0':
+        ref: 'v3.5.0'
+        commit: 'sha1-acaece7d8da19e4b5d04e168913c70a76932682e'
         owner_id: 44036562
         repo_id: 642580244
     'actions/deploy-pages@v5.0.1':
@@ -86,9 +86,9 @@ dependencies:
         commit: 'sha1-36300bab3f61b84e19f32b6bd26b7897f3c7e951'
         owner_id: 115962839
         repo_id: 846733598
-    'mishakav/pytest-coverage-comment@v1.13.1':
-        ref: 'v1.13.1'
-        commit: 'sha1-4cfb48edc8f875ac019afdcfd97c48d78ad2b723'
+    'mishakav/pytest-coverage-comment@v1.13.2':
+        ref: 'v1.13.2'
+        commit: 'sha1-d53394554e0efd725797e51f94621a8fddac72ad'
         owner_id: 289035
         repo_id: 365032492
     'orhun/git-cliff-action@v4.9.1':
@@ -101,8 +101,8 @@ dependencies:
         commit: 'sha1-0c5077e51419868618aeaa5fe8019c62421857d6'
         owner_id: 108928776
         repo_id: 512644635
-    'softprops/action-gh-release@v3.0.6':
-        ref: 'v3.0.6'
-        commit: 'sha1-76df9a0d4636bcedaa4271df5a97749b18adabf5'
+    'softprops/action-gh-release@v3.1.0':
+        ref: 'v3.1.0'
+        commit: 'sha1-b8fc24e13ab96efed5a0dd7ec0e96411a26065e3'
         owner_id: 2242
         repo_id: 204253808
